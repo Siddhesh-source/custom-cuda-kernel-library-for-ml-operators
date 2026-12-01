@@ -109,16 +109,53 @@ def graph_forward(model, ids: torch.Tensor):
     return replay
 
 
+@torch.inference_mode()
+def profile_eager(model_name: str, batches: str, seqs: str) -> None:
+    """Capture stock and CCML forwards on one shape after model setup and warmup."""
+    from transformers import GPT2LMHeadModel
+
+    import ccml_ext
+
+    batch, seq = int(batches), int(seqs)
+    torch.backends.cuda.matmul.allow_tf32 = False
+    stock = GPT2LMHeadModel.from_pretrained(model_name).to("cuda").half().eval()
+    patched = copy.deepcopy(stock)
+    ccml_ext.patch_model(patched)
+    generator = torch.Generator(device="cuda").manual_seed(batch * 1000 + seq)
+    inputs = torch.randint(0, stock.config.vocab_size, (batch, seq), device="cuda",
+                           generator=generator)
+    models = (("eager", stock), ("eager+ccml", patched))
+    for _, model in models:
+        for _ in range(20):
+            model(inputs, use_cache=False)
+    torch.cuda.synchronize()
+    with torch.cuda.profiler.profile():
+        for name, model in models:
+            with torch.cuda.nvtx.range(name):
+                for _ in range(3):
+                    model(inputs, use_cache=False)
+                torch.cuda.synchronize()
+
+
 def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__,
                                  formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("--out-dir", required=True)
+    ap.add_argument("--out-dir")
     ap.add_argument("--model", default="gpt2")
     ap.add_argument("--batches", default="1,8")
     ap.add_argument("--seqs", default="128,512")
     ap.add_argument("--eval-tokens", type=int, default=4096)
     ap.add_argument("--peaks")
+    ap.add_argument("--profile-eager", action="store_true",
+                    help="capture eager stock and CCML forwards for one batch and sequence length")
     a = ap.parse_args()
+    if a.profile_eager:
+        if any(not value.isdecimal() or int(value) < 1 for value in (a.batches, a.seqs)):
+            ap.error("--profile-eager requires one positive batch size and sequence length")
+        profile_eager(a.model, a.batches, a.seqs)
+        return 0
+    if not a.out_dir:
+        ap.error("--out-dir is required for benchmark results")
     out_dir = pathlib.Path(a.out_dir)
     out_dir.mkdir(parents=True, exist_ok=True)
 
