@@ -1,0 +1,591 @@
+\documentclass[conference]{IEEEtran}
+\IEEEoverridecommandlockouts
+% Draft. Compile with pdflatex. Figures are the committed T4 plots in
+% results/sm_75/plots/. On Overleaf, upload them into a folder named figures/.
+% Every number in this paper comes from a committed CSV or log in the ccml
+% repository (see the Reproducibility section).
+
+\usepackage{cite}
+\usepackage{amsmath,amssymb,amsfonts}
+\usepackage{algorithmic}
+\usepackage{algorithm}
+\usepackage{graphicx}
+\usepackage{textcomp}
+\usepackage{xcolor}
+\usepackage{array}
+\usepackage{booktabs}
+\usepackage{multirow}
+\usepackage{tikz}
+\usetikzlibrary{positioning,arrows.meta,shapes.geometric,fit,backgrounds}
+\usepackage[hidelinks]{hyperref}
+\graphicspath{{figures/}{../../results/sm_75/plots/}}
+\def\BibTeX{{\rm B\kern-.05em{\sc i\kern-.025em b}\kern-.08em
+    T\kern-.1667em\lower.7ex\hbox{E}\kern-.125emX}}
+\newcommand{\us}{\,$\mu$s}
+
+\begin{document}
+
+\title{Beating the Vendor Where Inference Lives: Shape-Specialized and Fused CUDA Kernels for Transformer Operators on a Power-Capped Turing GPU}
+
+% TODO: confirm the author list, order, affiliations and e-mail addresses.
+\author{
+\IEEEauthorblockN{1\textsuperscript{st} Siddhesh K. Chaudhari}
+\IEEEauthorblockA{\textit{Dept. of AI\&DS} \\
+\textit{Vishwakarma Institute of Technology}\\
+Pune, India \\
+siddhesh.chaudhari241@vit.edu}
+% \and
+% \IEEEauthorblockN{2\textsuperscript{nd} Co-author / Guide}
+% \IEEEauthorblockA{\textit{Dept. of AI\&DS} \\
+% \textit{Vishwakarma Institute of Technology}\\
+% Pune, India \\
+% name@vit.edu}
+}
+
+\maketitle
+
+\begin{abstract}
+Vendor libraries such as cuBLAS and cuDNN are tuned for general shapes. Transformer inference instead spends much of its time on a narrow set of shapes: decode GEMMs with one to sixteen rows, and memory-bound row-wise operators that frameworks execute as several separate kernels. We ask on which shapes and data types hand-written kernels can beat vendor and compiler baselines, and which optimizations produce the gain. We build \textit{ccml}, a CUDA C++ library of 22 kernel algorithms for matrix multiplication, layer normalization and softmax, each in FP32, FP16 and BF16, behind a C ABI and a \texttt{torch.utils.cpp\_extension} binding. Every optimization is one isolated step with a hypothesis written before the code, Nsight Compute evidence, and a measured verdict. On a 70\,W NVIDIA Tesla T4, across 146 shapes drawn from GPT-2, BERT and a Llama-style 1B model, we compare against cuBLAS, cuBLASLt, cuDNN, PyTorch eager, \texttt{torch.compile} (max-autotune) and Triton. We count only wins with non-overlapping bootstrap 95\% confidence intervals, and only rows that pass a float64 correctness gate. ccml is faster in 1,572 of 2,521 decided comparisons (62.4\%). FP16 Tensor Core GEMM with split-K beats cuBLAS on 21 of 23 decode shapes, by up to 1.69$\times$ after clock normalization. A fused scale-mask-softmax beats PyTorch eager on 96 of 96 shapes (median 3.18$\times$). A fused residual layer norm beats eager on 113 of 114 (median 1.92$\times$), and layer norm beats \texttt{torch.compile} on all 38 FP32 shapes. Row-wise kernels reach 93--111\% of measured DRAM bandwidth. Dropped into GPT-2, the kernels change WikiText-2 perplexity by $-0.017$\%, and in eager mode they are 1.04--1.13$\times$ faster than the stock model with the same attention structure. We report where the library loses, and why: large FP16 GEMMs reach 0.61$\times$ of cuBLAS.
+\end{abstract}
+
+\begin{IEEEkeywords}
+CUDA, GPU kernels, matrix multiplication, Tensor Cores, split-K, layer normalization, softmax, kernel fusion, roofline, transformer inference, performance engineering.
+\end{IEEEkeywords}
+
+%=====================================================================
+\section{Introduction}
+
+Transformer inference is dominated by three operators: dense matrix multiplication (GEMM), layer normalization and softmax. Production stacks route them to vendor libraries (cuBLAS, cuDNN) or to compiler-generated kernels (Inductor, Triton). These are tuned to perform well on average over a very wide shape space. A deployed model, by contrast, executes a small and fixed set of shapes. During autoregressive decoding the activation matrix has as few as one row, so a GEMM of shape $1\times N\times K$ exposes little parallelism over the output. Normalization and softmax are memory-bound, and they are usually surrounded by elementwise operations (residual adds, bias, scaling, masking). A framework runs those as separate kernels, each making its own round trip to DRAM~\cite{ivanov2021data}.
+
+These shapes are where a specialized kernel can win. Writing one, however, is error-prone, and performance claims for GPU kernels are easily distorted. Unchecked numerical errors, uncontrolled clocks, mean-of-few timings and cherry-picked shapes all inflate results~\cite{hoefler2015scientific}. Speedup reports that omit percent of hardware peak hide how much headroom remains~\cite{williams2009roofline}.
+
+This paper answers two questions with a methodology designed to resist those pitfalls:
+\begin{itemize}
+\item \textbf{RQ1.} On which target shapes and data types can hand-written kernels beat cuBLAS, cuDNN, PyTorch and \texttt{torch.compile}?
+\item \textbf{RQ2.} Which individual optimizations produce the gain, and what hardware mechanism explains each one?
+\end{itemize}
+
+The main contributions are:
+\begin{enumerate}
+\item \textbf{ccml}, an open CUDA C++ library of 22 kernel algorithms (matmul 11, layer norm 5, softmax 6) in FP32, FP16 and BF16. It includes three fused operators (GEMM epilogue, residual + bias + layer norm, scale + mask + softmax), a stable C ABI and a PyTorch extension with \texttt{torch.compile}-traceable custom operators.
+\item \textbf{Three complete optimization ladders}, each one isolated step at a time with a pre-registered hypothesis and Nsight Compute evidence. The ladders reach 11.0$\times$ (FP32 GEMM), 48.8$\times$ (FP32 naive to FP16 \texttt{mma.sync}), 16.2$\times$ (layer norm) and 8.1$\times$ (softmax).
+\item \textbf{A statistically conservative evaluation} over 146 model-derived shapes and 2,676 shape--dtype--baseline pairs, built from 13,817 timed rows that passed the float64 correctness gate. A win requires non-overlapping bootstrap 95\% CIs, and the headline wins are clock-normalized.
+\item \textbf{Shape-level findings}: decode GEMMs, fused row-wise operators and odd shapes are where ccml beats the vendor and compiler baselines. Large GEMMs and very wide softmax rows are where it does not.
+\item \textbf{End-to-end integration} into GPT-2 small, with preserved model quality, a like-for-like latency gain, and an attribution of the remaining overhead to per-call dispatch cost.
+\end{enumerate}
+
+%=====================================================================
+\section{Background and Related Work}
+
+\textit{Dense GEMM on GPUs.} Volkov and Demmel~\cite{volkov2008benchmarking} showed that register blocking, rather than maximum occupancy, is the key to near-peak GEMM. That idea underlies modern templates such as CUTLASS~\cite{cutlass}. Tensor Cores, introduced with Volta and extended in Turing, add matrix-multiply-accumulate instructions exposed through WMMA and \texttt{mma.sync}~\cite{markidis2018tensor,jia2019dissecting}. For small-$M$ shapes, splitting the reduction dimension across thread blocks (split-K), or the more general Stream-K decomposition~\cite{osama2023streamk}, restores parallelism that output tiling cannot provide.
+
+\textit{Normalization and softmax.} Layer normalization~\cite{ba2016layer} needs a mean and variance per row. Welford's single-pass update~\cite{welford1962note} avoids the cancellation of the na\"ive one-pass formula without a second read. Softmax needs a row maximum for numerical stability. Milakov and Gimelshein's online normalizer~\cite{milakov2018online} computes maximum and sum in a single pass, and the same recurrence underlies FlashAttention~\cite{dao2022flashattention}. Ivanov et al.~\cite{ivanov2021data} showed that data movement, not arithmetic, dominates transformer training time, and that fusion of memory-bound operators recovers much of it.
+
+\textit{Compilers and generated kernels.} TVM~\cite{chen2018tvm} and Ansor~\cite{zheng2020ansor} search schedules automatically. Triton~\cite{tillet2019triton} offers a tile-level language. PyTorch~2's \texttt{torch.compile}~\cite{ansel2024pytorch2} lowers models through Inductor to Triton kernels with automatic fusion. cuDNN~\cite{chetlur2014cudnn} provides vendor primitives, including softmax.
+
+\textit{Benchmarking practice.} Hoefler and Belli~\cite{hoefler2015scientific} list rules for interpretable performance results: report medians and confidence intervals, control the environment, and state the baseline precisely. The roofline model~\cite{williams2009roofline} bounds attainable throughput by arithmetic intensity and peak bandwidth.
+
+\textit{Gap.} Prior work either optimizes one operator in isolation or relies on a compiler search. We are not aware of a study that builds all three transformer operators through complete, individually justified optimization ladders in three data types. Nor one that evaluates them shape-by-shape against vendor, framework and compiler baselines under a correctness gate and a CI-based win criterion, and then carries the result into a real model.
+
+%=====================================================================
+\section{System Design}
+
+\subsection{Library Architecture}
+Fig.~\ref{fig:pipeline} shows the development pipeline and the runtime stack. Every operator has the signature \texttt{ccml\_<op>\_<f32|f16|bf16>(out, in..., dims..., params..., algo, stream)}. Each value of the \texttt{algo} enum selects one kernel variant. \texttt{AUTO} selects by shape and dtype from a table set from measurements. Host code (\texttt{src/<op>/<op>.cu}) validates arguments and dispatches. Device code lives only in \texttt{<op>\_kernels.cuh}. Every launch passes through a single macro that validates the configuration and checks \texttt{cudaGetLastError}. The 16-bit types are stored as \texttt{\_\_half} or \texttt{\_\_nv\_bfloat16}, widened on load, computed in FP32, and rounded once on store.
+
+\begin{figure*}[!t]
+\centering
+\begin{tikzpicture}[
+  node distance=4mm and 5mm,
+  box/.style={draw, rounded corners=2pt, align=center, font=\footnotesize, minimum height=8mm, text width=22mm, fill=blue!6},
+  gate/.style={draw, diamond, aspect=2.2, align=center, font=\footnotesize, inner sep=1pt, fill=orange!12},
+  res/.style={draw, rounded corners=2pt, align=center, font=\footnotesize, minimum height=8mm, text width=22mm, fill=green!8},
+  arr/.style={-{Stealth[length=2mm]}, thick}]
+\node[box] (shapes) {Target shapes\\(146, from GPT-2, BERT, Llama-1B)};
+\node[box, right=of shapes] (ref) {float64 reference\\(CPU + PyTorch)};
+\node[box, right=of ref] (naive) {Naive kernel\\FP32/FP16/BF16};
+\node[box, right=of naive] (hyp) {Hypothesis\\written first};
+\node[box, right=of hyp] (impl) {One optimization\\(new \texttt{algo} value)};
+\node[gate, below=6mm of impl] (gate) {Correct?\\+ sanitizer};
+\node[box, left=of gate] (ncu) {Nsight Compute\\counters (sm\_89)};
+\node[box, left=of ncu] (bench) {T4 timing vs.\\6 baselines};
+\node[box, left=of bench] (verdict) {Verdict logged\\(kept / reverted)};
+\node[res, below=6mm of verdict] (auto) {AUTO table\\from measurements};
+\node[res, right=of auto] (abi) {C ABI\\\texttt{libccml}};
+\node[res, right=of abi] (ext) {\texttt{cpp\_extension}\\custom ops};
+\node[res, right=of ext] (model) {GPT-2 small\\\texttt{patch\_model()}};
+\draw[arr] (shapes) -- (ref); \draw[arr] (ref) -- (naive); \draw[arr] (naive) -- (hyp);
+\draw[arr] (hyp) -- (impl); \draw[arr] (impl) -- (gate);
+\draw[arr] (gate) -- node[above, font=\scriptsize]{pass} (ncu);
+\draw[arr] (ncu) -- (bench); \draw[arr] (bench) -- (verdict);
+\draw[arr] (verdict.north) |- ++(0,3mm) -| node[pos=0.25, above, font=\scriptsize]{next rung} (hyp.south);
+\draw[arr, red!70!black] (gate.east) -- ++(4mm,0) |- node[pos=0.25, right, font=\scriptsize]{fail: no timing} (impl.east);
+\draw[arr] (verdict) -- (auto); \draw[arr] (auto) -- (abi); \draw[arr] (abi) -- (ext); \draw[arr] (ext) -- (model);
+\end{tikzpicture}
+\caption{ccml development pipeline. Each rung of each ladder is one isolated change. Its hypothesis is committed before the code, it must pass the float64 gate and compute-sanitizer before it is timed, and its mechanism is confirmed with hardware counters. Kept variants feed a measured AUTO table, the C ABI and the PyTorch extension.}
+\label{fig:pipeline}
+\end{figure*}
+
+\subsection{Matrix Multiplication Ladder}
+The GEMM ladder follows the canonical progression. (1) Na\"ive: one thread per output. (2) Shared-memory tiling. (3) Register blocking with an $8\times8$ thread tile~\cite{volkov2008benchmarking}. (4) 128-bit vectorized global and shared access with a conflict-free shared layout. (5) Double buffering with register prefetch. Without \texttt{cp.async}, which needs sm\_80, this is the double-buffering form available on Turing. (6) Tensor Cores, first through WMMA $16\times16\times16$ and then through \texttt{mma.sync.m16n8k8} with \texttt{ldmatrix} on an XOR-swizzled shared layout. Three further variants are \emph{enhancements}: split-K for decode, a threadblock swizzle (group-M rasterization), and a fused bias/ReLU/GELU/residual epilogue applied to the accumulators.
+
+Split-K (Algorithm~\ref{alg:splitk}) partitions the reduction dimension into $S$ slices so that $\lceil M/B_M\rceil\lceil N/B_N\rceil S$ thread blocks run in parallel instead of $\lceil M/B_M\rceil\lceil N/B_N\rceil$. The deterministic variant writes per-slice FP32 partials and reduces them in a fixed order. The atomic variant accumulates with \texttt{atomicAdd} and is non-deterministic by construction: it differed bitwise in 19 of 19 repeated runs.
+
+\begin{algorithm}[!t]
+\caption{Deterministic split-K GEMM for decode shapes}
+\label{alg:splitk}
+\begin{algorithmic}[1]
+\REQUIRE $A\in\mathbb{R}^{M\times K}$, $B\in\mathbb{R}^{K\times N}$ (FP16), slices $S$
+\STATE $K_s \leftarrow \lceil K/S \rceil$
+\FORALL{tile $(i,j)$ and slice $s\in\{0..S-1\}$ \textbf{in parallel}}
+  \STATE $P_{s}[i,j] \leftarrow \sum_{k=sK_s}^{\min((s+1)K_s,K)-1} A[i,k]\,B[k,j]$ \hfill (\texttt{mma.sync}, FP32 acc.)
+\ENDFOR
+\FORALL{output $(i,j)$ \textbf{in parallel}}
+  \STATE $C[i,j] \leftarrow \mathrm{epilogue}\big(\sum_{s=0}^{S-1} P_s[i,j]\big)$ \hfill (fixed order $\Rightarrow$ bitwise reproducible)
+\ENDFOR
+\end{algorithmic}
+\end{algorithm}
+
+\subsection{Layer Normalization}
+The baseline is a block-per-row two-pass kernel with FP64 accumulation. WELFORD computes mean and variance in one FP32 pass on pivot-shifted data, $x'_i = x_i - x_0$, using the update
+\begin{equation}
+\begin{aligned}
+\mu_n &= \mu_{n-1} + \frac{x'_n-\mu_{n-1}}{n},\\
+M_n &= M_{n-1} + (x'_n-\mu_{n-1})(x'_n-\mu_n),
+\end{aligned}
+\end{equation}
+and merges partial states across lanes with warp shuffles. WARP\_PER\_ROW holds a whole row in registers, so the input is read once. VECTORIZED adds 128-bit loads and stores. The fused operator computes $s = x + r + b$, writes $s$ (needed by the next residual), and normalizes it in the same pass:
+\begin{equation}
+y = \gamma \odot \frac{s - \mu(s)}{\sqrt{\sigma^2(s)+\epsilon}} + \beta .
+\end{equation}
+
+\subsection{Softmax}
+The baseline is a block-per-row three-pass kernel (max, sum, normalize). ONLINE maintains a running pair $(m,d)$~\cite{milakov2018online}:
+\begin{equation}
+m_j = \max(m_{j-1},x_j),\qquad d_j = d_{j-1}\,e^{m_{j-1}-m_j} + e^{x_j-m_j},
+\end{equation}
+which needs two reads instead of three. WARP\_PER\_ROW (up to 1,024 columns) and BLOCK\_RESIDENT (up to 8,192 FP32 or 16,384 16-bit columns) keep the row in registers, so each element is read once and exponentiated once. SPLIT\_ROW spreads a single very long row (vocabulary widths of 30,522--50,257) across blocks and merges the $(m,d)$ partials deterministically. The fused operator evaluates $\mathrm{softmax}(\alpha x + \text{mask})$ with an additive or bottom-right causal mask applied during the load. Fully masked rows return zeros.
+
+\subsection{PyTorch Integration}
+\texttt{ccml\_ext} is built with \texttt{CUDAExtension} or a JIT \texttt{load()} and runs on PyTorch's current stream. It rejects tensors that are non-contiguous, on the CPU or of mixed dtype, rather than copying them silently. Each operator is registered with \texttt{torch.library.custom\_op} and a fake implementation, so \texttt{torch.compile(fullgraph=True)} traces through it. \texttt{patch\_model()} replaces 25 LayerNorms, 36 Linears, 12 fused Linear+GELU blocks and all 12 attention softmaxes of GPT-2 small; the causal mask is fused into the softmax.
+
+%=====================================================================
+\section{Experimental Methodology}
+
+\subsection{Platform}
+All timings come from a Kaggle NVIDIA Tesla T4: Turing, sm\_75, 40 SMs, 70\,W power cap, driver 580.178.04, CUDA 13.0, PyTorch 2.11.0, Triton 3.6.0. Table~\ref{tab:platform} lists the theoretical and measured peaks. The measured peaks come from in-session microbenchmarks: an FMA chain, a WMMA chain and a \texttt{float4} copy. Clocks cannot be locked on this platform, so NVML records the SM and memory clock, temperature and throttle reason on every row. Hardware counters are unavailable on Kaggle. Nsight Compute evidence therefore comes from a local RTX~3050~A (sm\_89) and is never mixed with T4 timings in a table.
+
+\begin{table}[!t]
+\caption{T4 Peaks Used for Percent-of-Peak and Roofline Ceilings}
+\label{tab:platform}
+\centering
+\footnotesize
+\begin{tabular}{@{}lccc@{}}
+\toprule
+\textbf{Resource} & \textbf{Theoretical} & \textbf{Measured} & \textbf{Ratio} \\
+\midrule
+FP32 CUDA cores (TFLOPS) & 8.14 & 7.65 & 94\% \\
+FP16 Tensor Cores (TFLOPS) & 65.1 & 48.4 & 74\% \\
+DRAM bandwidth (GB/s) & 320.1 & 227.6 & 71\% \\
+BF16 Tensor Cores$^\ast$ & --- & --- & --- \\
+\bottomrule
+\multicolumn{4}{@{}l}{\scriptsize $^\ast$None on sm\_75; BF16 runs on FP32 math.}
+\end{tabular}
+\end{table}
+
+\subsection{Workloads}
+The 146 shapes in \texttt{bench/shapes.json} come from published architectures: GPT-2 small and medium, BERT-base, and a Llama-style 1B model with hidden size 2,048, FFN 8,192 and vocabulary 32,000.
+\begin{itemize}
+\item \textbf{GEMM:} $M\in\{1,8,16,64,128,512,2048\}$ crossed with the QKV, output-projection, FFN-up, FFN-down and LM-head $(N,K)$ pairs.
+\item \textbf{Layer norm:} hidden sizes 768--4,096 and 1--8,192 rows.
+\item \textbf{Softmax:} attention rows of 128--2,048 columns and vocabulary rows of 30,522--50,257.
+\item \textbf{Odd sizes:} 1, 7, 33, 1,023, 1,025, 4,097, and the primes 769 and 3,079, which exercise boundary code.
+\end{itemize}
+
+\subsection{Correctness Gate}
+Each timed row is first compared with a float64 reference computed from the same (storage-rounded) inputs. FP32 uses $\text{atol}=\text{rtol}=10^{-5}$. FP16 uses $10^{-3}/10^{-2}$ and BF16 $10^{-2}/5\times10^{-2}$, each with an allowance for storage rounding. GEMM tolerances scale with $\sqrt{K}$. \emph{A row that fails the gate carries no timing; the harness enforces this in code.} The gate also rejected cuBLAS FP16 on 20 shapes. Those shapes are reported as vendor failures, not counted as wins.
+
+\subsection{Timing and Statistics}
+After 20 warmup launches, candidates are interleaved within a shape and each is timed for 100--200 iterations with CUDA events. We report the median, p10/p90, IQR, minimum and a bootstrap 95\% CI~\cite{efron1994bootstrap}. ccml \emph{wins} against a baseline $b$ on a shape only if
+\begin{equation}
+\mathrm{CI}^{\text{hi}}_{\text{ccml}} < \mathrm{CI}^{\text{lo}}_{b},
+\end{equation}
+loses under the mirror condition, and ties otherwise. For each baseline family the fastest passing variant is compared against the fastest passing ccml variant. Because the T4 lowers its clock at the power cap, headline GEMM wins are also clock-normalized,
+\begin{equation}
+t'_b = t_b \cdot f_b / f_{\text{ccml}},
+\end{equation}
+where $f$ is the SM clock recorded during each row. A win must survive this normalization. Percent of peak uses $\text{TFLOPS}=2MNK/t$ for GEMM and the minimum byte count for row-wise operators. These are plotted against the roofline bound $P=\min(\pi, \beta\cdot I)$~\cite{williams2009roofline}.
+
+\subsection{Baselines}
+\begin{itemize}
+\item \textbf{Vendor:} cuBLAS \texttt{cublasGemmEx}/SGEMM, the top-1 cuBLASLt heuristic, and cuDNN softmax.
+\item \textbf{Framework and compiler:} PyTorch eager, \texttt{torch.compile} (max-autotune; for masked softmax, both a materialized-mask and an in-graph causal-mask variant), and the Triton tutorial kernels.
+\item \textbf{Internal:} ccml's own na\"ive kernels and unfused pipelines, as the reference for every fusion claim.
+\end{itemize}
+Each operator's comparison runs in a single session on one physical GPU.
+
+%=====================================================================
+\section{Results}
+
+\subsection{Overview}
+Table~\ref{tab:counts} gives win/loss/tie counts per operator and baseline. Across all 2,521 decided comparisons, ccml wins 1,572 (62.4\%). Excluding Triton and ccml's own unfused pipelines, it wins 1,069 of 1,813 (59.0\%). The fused row-wise operators are the strongest results: masked softmax is undefeated against PyTorch eager and against its own unfused version.
+
+\begin{table*}[!t]
+\caption{Head-to-Head Results on the T4 (wins/decided; median speedup over all decided pairs). A win requires non-overlapping 95\% CIs.}
+\label{tab:counts}
+\centering
+\footnotesize
+\begin{tabular}{@{}lccccc@{}}
+\toprule
+\textbf{Operator} & \textbf{PyTorch eager} & \textbf{torch.compile} & \textbf{Triton} & \textbf{Vendor library} & \textbf{ccml unfused} \\
+\midrule
+Softmax, fused scale+mask & \textbf{96/96} (3.18$\times$) & \textbf{92/96} (1.97$\times$) & --- & --- & \textbf{96/96} (2.00$\times$) \\
+Layer norm, fused residual+bias & \textbf{113/114} (1.92$\times$) & \textbf{106/114} (1.65$\times$) & --- & --- & 83/114 (1.16$\times$) \\
+Layer norm & 86/114 (1.72$\times$) & \textbf{95/114} (1.92$\times$) & 62/114 (1.13$\times$) & --- & --- \\
+Softmax & 72/96 (1.11$\times$) & \textbf{83/96} (1.94$\times$) & 60/96 (1.13$\times$) & cuDNN 33/64 (1.01$\times$) & --- \\
+Matmul & 66/208 (0.84$\times$) & 66/208 (0.83$\times$) & \textbf{148/228} (1.33$\times$) & cuBLAS 64/208 (0.81$\times$) & --- \\
+Matmul + epilogue & --- & --- & --- & cuBLAS+sep. 20/41 (1.03$\times$) & \textbf{54/60} (1.06$\times$) \\
+\midrule
+\textbf{All operators} & \multicolumn{5}{c}{\textbf{1,572 wins / 884 losses / 65 ties} over 2,521 decided pairs} \\
+\bottomrule
+\end{tabular}
+\end{table*}
+
+Table~\ref{tab:dtype} breaks the median speedups down by data type. FP16 is ccml's strongest type for every row-wise operator: 2.33$\times$ over \texttt{torch.compile} for layer norm, 2.41$\times$ for softmax, and 3.47$\times$ over eager for masked softmax. BF16 matmul edges out the vendor (1.03$\times$ over cuBLASLt), because sm\_75 has no BF16 Tensor Cores and cuBLAS falls back to emulation.
+
+\begin{table}[!t]
+\caption{Median Speedup of the Best ccml Kernel by Data Type}
+\label{tab:dtype}
+\centering
+\footnotesize
+\begin{tabular}{@{}llccc@{}}
+\toprule
+\textbf{Operator} & \textbf{Baseline} & \textbf{FP32} & \textbf{FP16} & \textbf{BF16} \\
+\midrule
+Layer norm & torch.compile & 2.29 & \textbf{2.33} & 1.01 \\
+Layer norm & eager & 2.02 & 1.82 & 1.01 \\
+Residual LN & eager & 2.13 & \textbf{2.61} & 1.62 \\
+Residual LN & torch.compile & 1.64 & 1.69 & 1.63 \\
+Softmax & torch.compile & 2.06 & \textbf{2.41} & 1.03 \\
+Softmax & cuDNN & 0.96 & 1.29 & n/a \\
+Masked softmax & eager & 3.07 & \textbf{3.47} & 3.05 \\
+Masked softmax & torch.compile & 1.96 & 1.97 & 3.05 \\
+Matmul & Triton & 0.98 & \textbf{4.78} & 1.25 \\
+Matmul & cuBLASLt & 0.77 & 0.94 & 1.03 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{RQ1: Beating cuBLAS on Decode GEMMs}
+When $M\le16$, cuBLAS launches too few thread blocks to occupy the T4's 40 SMs. Split-K raises active warps from 8.3\% to 17.4\% of peak on a decode shape (Nsight Compute, sm\_89). Table~\ref{tab:decode} lists the largest FP16 decode wins. ccml wins 21 of 23 FP16 decode shapes against cuBLAS. Sixteen of those wins ran at the same SM clock as the vendor row. After normalizing the other five, 19 remain wins, up to 1.69$\times$ on Llama-1B FFN-down. The fused epilogue carries the gain into real layers: bias + GELU fused into split-K beats cuBLAS followed by a separate kernel by a median 1.23$\times$ at decode sizes, and by up to 1.74$\times$.
+
+\begin{table}[!t]
+\caption{Largest FP16 Decode-GEMM Wins over cuBLAS (T4, Warm L2)}
+\label{tab:decode}
+\centering
+\footnotesize
+\resizebox{\columnwidth}{!}{%
+\begin{tabular}{@{}lcccc@{}}
+\toprule
+\textbf{Layer ($M{\times}N{\times}K$)} & \textbf{Kernel} & \textbf{ccml $\mu$s} & \textbf{cuBLAS $\mu$s} & \textbf{Gain} \\
+\midrule
+Llama FFN-down $1{\times}2048{\times}8192$ & split-K & 131.8 & 231.3 & \textbf{1.76$\times$} \\
+GPT-2 S QKV $1{\times}2304{\times}768$ & split-K & 11.7 & 18.5 & 1.58$\times$ \\
+Llama FFN-up $1{\times}8192{\times}2048$ & mma $16{\times}128$ & 125.2 & 178.0 & 1.42$\times$ \\
+GPT-2 M attn-out $1{\times}1024{\times}1024$ & split-K & 9.9 & 13.9 & 1.40$\times$ \\
+GPT-2 S FFN-up $1{\times}3072{\times}768$ & mma $16{\times}128$ & 24.1 & 33.6 & 1.39$\times$ \\
+GPT-2 M QKV $1{\times}3072{\times}1024$ & mma $16{\times}128$ & 30.7 & 42.6 & 1.39$\times$ \\
+Llama LM-head $1{\times}32000{\times}2048$ & split-K atomic & 534.5 & 733.2 & 1.37$\times$ \\
+GPT-2 M LM-head $1{\times}50257{\times}1024$ & split-K atomic & 503.5 & 618.5 & 1.23$\times$ \\
+\midrule
+\multicolumn{5}{@{}l}{FP16 decode total: \textbf{21 wins / 2 losses}; 19 survive clock normalization.} \\
+\bottomrule
+\end{tabular}}
+\end{table}
+
+Fig.~\ref{fig:roofline} places every FP16 GEMM on the roofline. Decode shapes sit far down the bandwidth slope, at a small fraction of the compute peak. There, exposing parallelism matters more than arithmetic efficiency, which is exactly where a shape-specialized kernel can beat a general one.
+
+\begin{figure}[!t]
+\centerline{\includegraphics[width=\columnwidth]{matmul_f16.png}}
+\caption{FP16 GEMM roofline on the T4 (measured and theoretical ceilings). Decode shapes lie on the bandwidth slope; split-K wins there.}
+\label{fig:roofline}
+\end{figure}
+
+\subsection{RQ1: Fused Row-wise Operators}
+The row-wise kernels reach the memory ceiling. At 8,192 rows, layer norm runs at 221.8 (FP32), 216.2 (FP16) and 215.6 (BF16) GB/s for hidden size 768, which is 95--98\% of the measured DRAM bandwidth. FP32 Welford reaches 101.5\% at hidden size 2,048. Attention softmax sustains 211--253\,GB/s (93--111\%). Fusion then removes whole passes over memory (Fig.~\ref{fig:fusion}). Masked softmax is 2.00$\times$ faster than ccml's own unfused scale$\rightarrow$mask$\rightarrow$softmax pipeline. Residual layer norm is 1.21$\times$ faster than the separate add and Welford kernels. On sm\_89 the fused residual layer norm takes 18.6\us\ against 34.9 + 36.6\us\ for the two kernels it replaces. Table~\ref{tab:topwins} lists the largest speedups over any baseline. Small and odd shapes produce the largest ratios, because framework dispatch dominates there.
+
+\begin{figure}[!t]
+\centerline{\includegraphics[width=\columnwidth]{softmax_fusion.png}}
+\vspace{1mm}
+\centerline{\includegraphics[width=\columnwidth]{layernorm_fusion.png}}
+\caption{Fusion versus separate kernels on the T4: masked softmax (top) and residual layer norm (bottom).}
+\label{fig:fusion}
+\end{figure}
+
+\begin{table}[!t]
+\caption{Largest Measured Speedups (Non-overlapping 95\% CIs)}
+\label{tab:topwins}
+\centering
+\footnotesize
+\resizebox{\columnwidth}{!}{%
+\begin{tabular}{@{}lllc@{}}
+\toprule
+\textbf{Operator / shape} & \textbf{dtype} & \textbf{vs.} & \textbf{Gain} \\
+\midrule
+LN, $4096{\times}7$ (odd) & FP32 & eager & \textbf{57.8$\times$} \\
+LN, $512{\times}768$ & FP32 & torch.compile & 7.13$\times$ \\
+Residual LN, $4096{\times}7$ & FP16 & eager & 14.5$\times$ \\
+GEMM Llama FFN-down $128{\times}2048{\times}8192$ & FP16 & Triton & 8.04$\times$ \\
+Softmax GPT-2 attn, 256 cols & FP16 & torch.compile & 7.04$\times$ \\
+Residual LN, $512{\times}1024$ & FP16 & torch.compile & 6.32$\times$ \\
+Masked softmax, 128 cols, causal & FP16 & torch.compile & 5.99$\times$ \\
+Softmax, vocab 50,257, 1 row & FP16 & cuDNN & 4.06$\times$ \\
+GEMM Llama QKV $2048{\times}6144{\times}2048$ & BF16 & cuBLAS & 2.07$\times$ \\
+\bottomrule
+\end{tabular}}
+\end{table}
+
+\subsection{RQ2: Attribution Along the Ladders}
+Table~\ref{tab:ladder} follows one representative shape per operator through every rung. Fig.~\ref{fig:ladder} gives the per-step medians across all shapes. Across the 76 GEMM shapes, the large-shape medians are 5.02$\times$ (register blocking), 1.43$\times$ (vectorization), 1.05$\times$ (double buffering), 2.83$\times$ (WMMA) and 1.53$\times$ (\texttt{mma.sync}). Split-K adds 1.18$\times$ on decode shapes. On large FP32 shapes the double-buffered kernel matches cuBLAS at 44.6\% of peak.
+
+\begin{table}[!t]
+\caption{Optimization Ladders on Representative Shapes (T4, Warm)}
+\label{tab:ladder}
+\centering
+\footnotesize
+\begin{tabular}{@{}lrrr@{}}
+\toprule
+\textbf{Rung} & \textbf{$\mu$s} & \textbf{Cum.} & \textbf{\% peak} \\
+\midrule
+\multicolumn{4}{@{}l}{\textit{GEMM, GPT-2 S FFN-up $512{\times}3072{\times}768$}} \\
+Na\"ive (FP32) & 6,722 & 1.0$\times$ & 4.6 \\
+Shared-memory tiling & 4,541 & 1.5$\times$ & 6.8 \\
+Register blocking $8{\times}8$ & 1,141 & 5.9$\times$ & 27.1 \\
+128-bit vectorized & 705 & 9.5$\times$ & 43.9 \\
+Double buffering & 609 & \textbf{11.0$\times$} & 50.8 \\
+WMMA (FP16) & 249 & 27.0$\times$ & 20.0$^\dagger$ \\
+\texttt{mma.sync}+\texttt{ldmatrix} (FP16) & 137.7 & \textbf{48.8$\times$} & 36.2$^\dagger$ \\
+\midrule
+\multicolumn{4}{@{}l}{\textit{Layer norm, $512{\times}768$, FP16}} \\
+Two-pass, FP64 accumulation & 102.7 & 1.0$\times$ & 6.8 \\
+Welford, FP32 & 17.6 & 5.8$\times$ & 39.3 \\
+Warp per row & 10.1 & 10.2$\times$ & 68.6 \\
+128-bit vectorized & 6.32 & \textbf{16.2$\times$} & 109.7$^\ddagger$ \\
+\midrule
+\multicolumn{4}{@{}l}{\textit{Softmax, GPT-2 S attention, 512 cols, FP16}} \\
+Three-pass block per row & 463.0 & 1.0$\times$ & 12.0 \\
+Online & 147.4 & 3.1$\times$ & 37.6 \\
+Warp per row & 57.3 & \textbf{8.1$\times$} & 96.5 \\
+\bottomrule
+\multicolumn{4}{@{}l}{\scriptsize $^\dagger$\% of FP16 Tensor Core peak. $^\ddagger$L2-resident tensor.}
+\end{tabular}
+\end{table}
+
+\begin{figure}[!t]
+\centerline{\includegraphics[width=\columnwidth]{ladder.png}}
+\caption{Per-step speedups along the three ladders (T4, median over matched shapes).}
+\label{fig:ladder}
+\end{figure}
+
+Table~\ref{tab:ncu} links each step to its hardware mechanism. These counters come from sm\_89; the timings above come from the T4.
+\begin{itemize}
+\item \textbf{Bank conflicts.} Vectorization with a conflict-free layout removes all 3.36\,M shared-memory bank conflicts.
+\item \textbf{Memory latency.} Double buffering cuts long-scoreboard stalls per issue from 1.456 to 0.022.
+\item \textbf{FP64 cost.} The two-pass layer norm keeps the FP64 pipe 87\% busy while DRAM sits at 13\%; Welford removes the FP64 work and reaches 77\% DRAM throughput. This quantifies the cost of ``obviously safe'' FP64 accumulation on a GPU with throttled FP64: 4--11$\times$.
+\end{itemize}
+
+\begin{table}[!t]
+\caption{Nsight Compute Evidence per Optimization (sm\_89)}
+\label{tab:ncu}
+\centering
+\footnotesize
+\begin{tabular}{@{}lll@{}}
+\toprule
+\textbf{Step} & \textbf{Counter} & \textbf{Before $\rightarrow$ after} \\
+\midrule
+Register blocking & registers/thread & 37 $\rightarrow$ 126 \\
+Vectorized smem & bank conflicts & 3,355,432 $\rightarrow$ 0 \\
+Double buffering & long-scoreboard/issue & 1.456 $\rightarrow$ 0.022 \\
+WMMA & tensor-pipe instr. & 0 $\rightarrow$ 589,824 \\
+\texttt{mma.sync} & registers/thread & 128 $\rightarrow$ 114 \\
+Split-K (decode) & warps active & 8.3\% $\rightarrow$ 17.4\% \\
+Fused epilogue & kernel time & 190.3 $\rightarrow$ 173.8\us \\
+Welford LN & FP64 pipe busy & 87\% $\rightarrow$ 0\% \\
+Vectorized LN & instructions & 1.95\,M $\rightarrow$ 1.02\,M \\
+Fused residual LN & time (2 kernels$\rightarrow$1) & 71.5 $\rightarrow$ 18.6\us \\
+Online softmax & instructions & 115.6\,M $\rightarrow$ 182.5\,M$^\ast$ \\
+\bottomrule
+\multicolumn{3}{@{}l}{\scriptsize $^\ast$More math, one fewer pass over memory: net 3.14$\times$ faster.}
+\end{tabular}
+\end{table}
+
+\subsection{The Seven Required Experiments}
+Table~\ref{tab:exp} summarizes the experimental matrix. Two findings drive the AUTO table. Tile choice alone is worth up to 3.96$\times$ at the median shape. A $32{\times}64{\times}16$ tile wins 31 of 32 decode shapes, while $128{\times}128{\times}8$ wins 13 of 15 large shapes. No single configuration is best everywhere (Fig.~\ref{fig:tiles}).
+
+\begin{table}[!t]
+\caption{Summary of the Seven Experiments}
+\label{tab:exp}
+\centering
+\footnotesize
+\begin{tabular}{@{}p{24mm}p{56mm}@{}}
+\toprule
+\textbf{Experiment} & \textbf{Finding (T4)} \\
+\midrule
+Tile/block sweep & up to 3.96$\times$ between tiles at the median shape; best tile depends on $M$ \\
+Shape sweep & 146 shapes incl. 1, 7, 33, 1,025, 4,097, 769, 3,079; every timed row passes the gate \\
+Dtype comparison & FP16 median 4.41$\times$ FP32 speed; BF16 1.07$\times$ \\
+Occupancy vs.\ registers & 28--155 regs/thread profiled; register blocking trades occupancy for 3.98$\times$ \\
+Vectorized vs.\ scalar & GEMM 1.34$\times$ (1.43$\times$ large); LN 1.60$\times$; bank conflicts to 0 \\
+Fusion vs.\ separate & masked softmax 2.00$\times$; residual LN 1.21$\times$; GEMM epilogue up to 1.32$\times$ \\
+End-to-end model & GPT-2 perplexity $-0.017\%$; 1.04--1.13$\times$ like-for-like eager \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{figure}[!t]
+\centerline{\includegraphics[width=\columnwidth]{tile_sweep.png}}
+\caption{GEMM tile-configuration sweep (T4, FP32): relative latency of each configuration per shape.}
+\label{fig:tiles}
+\end{figure}
+
+\subsection{Numerical Accuracy}
+Table~\ref{tab:err} lists the worst-case errors against the float64 reference. They are identical, digit for digit, on the T4 (sm\_75) and the sm\_89 development GPU. The kernels are therefore deterministic across architectures for a fixed variant. The deterministic split-K is bitwise reproducible over 20 runs.
+
+\begin{table}[!t]
+\caption{Worst-Case Error vs.\ float64 (T4; identical on sm\_89)}
+\label{tab:err}
+\centering
+\footnotesize
+\begin{tabular}{@{}llcc@{}}
+\toprule
+\textbf{dtype} & \textbf{Operator} & \textbf{Max abs} & \textbf{Max rel} \\
+\midrule
+FP16 & matmul & $6.18{\times}10^{-2}$ & $3.96{\times}10^{-2}$ \\
+FP16 & layer norm & $1.95{\times}10^{-3}$ & $3.49{\times}10^{-3}$ \\
+FP16 & softmax & $2.40{\times}10^{-4}$ & subnormal$^\ast$ \\
+BF16 & matmul & $4.90{\times}10^{-1}$ & $4.11{\times}10^{-3}$ \\
+BF16 & layer norm & $1.56{\times}10^{-2}$ & $3.89{\times}10^{-3}$ \\
+BF16 & softmax & $1.86{\times}10^{-3}$ & subnormal$^\ast$ \\
+\bottomrule
+\multicolumn{4}{@{}l}{\scriptsize $^\ast$Relative error 1.0 only on outputs below the 16-bit subnormal range.}
+\end{tabular}
+\end{table}
+
+\subsection{End-to-End: GPT-2 Small}
+\textit{Quality.} On 4,096 WikiText-2~\cite{merity2017pointer} test tokens, GPT-2~\cite{radford2019language} perplexity is 37.75889 for stock FP16 and 37.75262 for ccml ($-0.017$\%). The FP32 reference is 37.74784, so the ccml model is 2.3$\times$ closer to FP32 than stock FP16. All 48 latency rows pass the logits gate.
+
+\textit{Latency.} The like-for-like baseline is stock GPT-2 with the same unfused attention structure that ccml replaces. Against it, the best eager ccml configuration is faster on every tested shape (Table~\ref{tab:gpt2}).
+
+\begin{table}[!t]
+\caption{GPT-2 Small Forward Latency, FP16 (T4, median $\mu$s)}
+\label{tab:gpt2}
+\centering
+\footnotesize
+\begin{tabular}{@{}lrrr@{}}
+\toprule
+\textbf{Batch$\times$seq} & \textbf{Stock (eager attn.)} & \textbf{ccml eager} & \textbf{Gain} \\
+\midrule
+$1{\times}128$ & 10,496 & 9,774 & \textbf{1.07$\times$} \\
+$1{\times}512$ & 15,050 & 14,070 & \textbf{1.07$\times$} \\
+$8{\times}128$ & 26,068 & 24,956$^\ast$ & \textbf{1.04$\times$} \\
+$8{\times}512$ & 128,983 & 114,237$^\ast$ & \textbf{1.13$\times$} \\
+\bottomrule
+\multicolumn{4}{@{}l}{\scriptsize $^\ast$Norms + attention patched; linears left to cuBLAS.}
+\end{tabular}
+\end{table}
+
+%=====================================================================
+\section{Discussion}
+
+\textit{Where specialization wins.} Three regimes favour hand-written kernels:
+\begin{enumerate}
+\item \textbf{Low-parallelism shapes}: decode GEMMs, single vocabulary rows, and small or odd row-wise tensors. A general heuristic leaves SMs idle on these, or pays fixed framework overhead.
+\item \textbf{Fusion of memory-bound chains}: residual + bias + norm, and scale + mask + softmax. Every eliminated pass saves a DRAM round trip that no single-operator kernel can recover.
+\item \textbf{Dtypes the vendor does not accelerate}: BF16 on sm\_75.
+\end{enumerate}
+
+\textit{Where it loses, and why.} Large FP16 GEMMs ($M\ge512$) reach a median 0.61$\times$ of cuBLAS. Both run at the 70\,W cap, with SM clocks between 375 and 1,590\,MHz and the power-limit reason on 73\% of rows. The remaining gap cannot be partitioned with T4 counters. Softmax at 128 columns loses 4--29\% to launch and tail latency, and vocabulary-width softmax over 128 rows loses 23--41\% once rows exceed register residency. End to end, PyTorch's fused SDPA attention never materializes the score matrix, so ccml's GPT-2 is 1.14--1.43$\times$ slower than the stock SDPA path. The measured per-call dispatch cost of a Python custom op at decode sizes is 9.7--16.8\us\ above ATen. That overhead, not kernel speed, is what batch-1 inference pays. Finally, the matmul \texttt{AUTO} entry still resolves to the tiled kernel. The decode wins therefore require selecting split-K explicitly, as \texttt{patch\_model} does through \texttt{ops.linear}.
+
+\textit{Threats to validity.}
+\begin{itemize}
+\item Clocks are recorded, not locked. Pooled win counts use CIs without clock normalization; only the headline GEMM wins are normalized.
+\item Hardware counters (sm\_89) and timings (sm\_75) come from different architectures.
+\item Shapes come from published architectures, not production traces.
+\item Each comparison uses a single GPU instance.
+\item Best-of-sweep selection is optimistic relative to a fixed dispatch rule.
+\item On 29 BF16 row-wise pairs the \texttt{torch.compile} time equals the eager time exactly, which suggests Inductor fell back to eager; BF16 ``vs.\ compile'' results are effectively vs.\ eager.
+\end{itemize}
+
+%=====================================================================
+\section{Reproducibility}
+Every figure and number is regenerated from committed artifacts:
+\begin{itemize}
+\item \texttt{scripts/report\_comparisons.py} and \texttt{scripts/plots.py} rebuild every table and figure from the raw CSVs in \texttt{results/sm\_75/}.
+\item \texttt{cloud/kaggle/kaggle\_run.py} re-runs the GPU workloads on Kaggle.
+\item All Kaggle sessions are recorded in a run ledger with their commit identifiers.
+\item compute-sanitizer memcheck, racecheck, initcheck and synccheck are clean on all 11 test suites.
+\item 82 binding tests and 86 extension tests pass.
+\item A demo notebook executed on the T4 reproduces the correctness checks and the GPT-2 patch.
+\end{itemize}
+
+%=====================================================================
+\section{Conclusion and Future Work}
+Hand-written CUDA kernels beat vendor libraries and compilers on a T4 precisely where transformer inference spends its time: decode GEMMs and fused memory-bound row-wise operators. FP16 split-K beats cuBLAS on 21 of 23 decode shapes, by up to 1.69$\times$ after clock normalization. Fused masked softmax wins 96 of 96 shapes against PyTorch, and layer norm beats \texttt{torch.compile} on every FP32 shape. All three ladders reach an order of magnitude over their baselines, and the row-wise kernels sit at the DRAM roofline. Each gain is tied to a hardware mechanism, and each claim survives a float64 gate and a confidence-interval test.
+
+Future work:
+\begin{itemize}
+\item a fused flash-style attention kernel, to remove the remaining end-to-end gap;
+\item a measured matmul \texttt{AUTO} table;
+\item C++-side dispatch, to remove the per-call overhead;
+\item \texttt{cp.async} multistage pipelines and BF16 Tensor Cores on sm\_80+;
+\item Stream-K~\cite{osama2023streamk} for mid-size shapes.
+\end{itemize}
+
+\section*{Acknowledgment}
+% TODO: edit to match your institution.
+The author thanks BRACT's Vishwakarma Institute of Technology, Pune, for its support, and Kaggle for the GPU sessions used for every timing in this work.
+
+\begin{thebibliography}{00}
+
+\bibitem{volkov2008benchmarking} V. Volkov and J. W. Demmel, ``Benchmarking GPUs to tune dense linear algebra,'' in \textit{Proc. ACM/IEEE Conf. Supercomputing (SC)}, 2008, pp. 1--11.
+
+\bibitem{cutlass} A. Kerr, D. Merrill, J. Demouth, and J. Tran, ``CUTLASS: Fast linear algebra in CUDA C++,'' NVIDIA Developer Blog, 2017.
+
+\bibitem{markidis2018tensor} S. Markidis, S. W. D. Chien, E. Laure, I. B. Peng, and J. S. Vetter, ``NVIDIA Tensor Core programmability, performance \& precision,'' in \textit{Proc. IEEE IPDPS Workshops}, 2018, pp. 522--531.
+
+\bibitem{jia2019dissecting} Z. Jia, M. Maggioni, J. Smith, and D. P. Scarpazza, ``Dissecting the NVidia Turing T4 GPU via microbenchmarking,'' \textit{arXiv preprint arXiv:1903.07486}, 2019.
+
+\bibitem{osama2023streamk} M. Osama, D. Merrill, C. Cecka, M. Garland, and J. D. Owens, ``Stream-K: Work-centric parallel decomposition for dense matrix-matrix multiplication on the GPU,'' in \textit{Proc. ACM PPoPP}, 2023, pp. 429--431.
+
+\bibitem{ba2016layer} J. L. Ba, J. R. Kiros, and G. E. Hinton, ``Layer normalization,'' \textit{arXiv preprint arXiv:1607.06450}, 2016.
+
+\bibitem{welford1962note} B. P. Welford, ``Note on a method for calculating corrected sums of squares and products,'' \textit{Technometrics}, vol.~4, no.~3, pp. 419--420, 1962.
+
+\bibitem{milakov2018online} M. Milakov and N. Gimelshein, ``Online normalizer calculation for softmax,'' \textit{arXiv preprint arXiv:1805.02867}, 2018.
+
+\bibitem{dao2022flashattention} T. Dao, D. Y. Fu, S. Ermon, A. Rudra, and C. R\'e, ``FlashAttention: Fast and memory-efficient exact attention with IO-awareness,'' in \textit{Proc. NeurIPS}, 2022.
+
+\bibitem{ivanov2021data} A. Ivanov, N. Dryden, T. Ben-Nun, S. Li, and T. Hoefler, ``Data movement is all you need: A case study on optimizing transformers,'' in \textit{Proc. MLSys}, 2021.
+
+\bibitem{chen2018tvm} T. Chen \textit{et al.}, ``TVM: An automated end-to-end optimizing compiler for deep learning,'' in \textit{Proc. USENIX OSDI}, 2018, pp. 578--594.
+
+\bibitem{zheng2020ansor} L. Zheng \textit{et al.}, ``Ansor: Generating high-performance tensor programs for deep learning,'' in \textit{Proc. USENIX OSDI}, 2020, pp. 863--879.
+
+\bibitem{tillet2019triton} P. Tillet, H. T. Kung, and D. Cox, ``Triton: An intermediate language and compiler for tiled neural network computations,'' in \textit{Proc. ACM MAPL}, 2019, pp. 10--19.
+
+\bibitem{ansel2024pytorch2} J. Ansel \textit{et al.}, ``PyTorch 2: Faster machine learning through dynamic Python bytecode transformation and graph compilation,'' in \textit{Proc. ACM ASPLOS}, 2024.
+
+\bibitem{chetlur2014cudnn} S. Chetlur \textit{et al.}, ``cuDNN: Efficient primitives for deep learning,'' \textit{arXiv preprint arXiv:1410.0759}, 2014.
+
+\bibitem{hoefler2015scientific} T. Hoefler and R. Belli, ``Scientific benchmarking of parallel computing systems: Twelve ways to tell the masses when reporting performance results,'' in \textit{Proc. SC}, 2015.
+
+\bibitem{williams2009roofline} S. Williams, A. Waterman, and D. Patterson, ``Roofline: An insightful visual performance model for multicore architectures,'' \textit{Commun. ACM}, vol.~52, no.~4, pp. 65--76, 2009.
+
+\bibitem{efron1994bootstrap} B. Efron and R. J. Tibshirani, \textit{An Introduction to the Bootstrap}. Chapman \& Hall/CRC, 1994.
+
+\bibitem{radford2019language} A. Radford, J. Wu, R. Child, D. Luan, D. Amodei, and I. Sutskever, ``Language models are unsupervised multitask learners,'' OpenAI Tech. Rep., 2019.
+
+\bibitem{merity2017pointer} S. Merity, C. Xiong, J. Bradbury, and R. Socher, ``Pointer sentinel mixture models,'' in \textit{Proc. ICLR}, 2017.
+
+\end{thebibliography}
+\end{document}

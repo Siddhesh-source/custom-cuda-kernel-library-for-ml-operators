@@ -64,7 +64,7 @@ Source: [`results/sm_75/report/counts.csv`](../results/sm_75/report/counts.csv).
 | Operator | Shape | dtype | ccml | Baseline | Speedup |
 |---|---|---|---|---|---|
 | Layernorm | odd 7 cols × 4096 rows | FP32 | warp_per_row 7.04 µs | PyTorch eager 407.0 µs | **57.8x** |
-| Layernorm | odd 7 cols × 4096 rows | FP32 | warp_per_row 7.46 µs | torch.compile 157.7 µs | **21.2x** |
+| Layernorm | h768 × 512 rows | FP32 | vectorized 7.60 µs | torch.compile 54.2 µs | **7.13x** |
 | Layernorm + residual | odd 7 cols × 4096 rows | FP16 | fused_welford 29.1 µs | PyTorch eager 420.8 µs | **14.5x** |
 | Matmul | llama1b FFN-down 128×2048×8192 | FP16 | mma_sync 227.3 µs | Triton 1,828.8 µs | **8.04x** |
 | Softmax | GPT-2 attention, 256 cols | FP16 | warp_per_row 8.38 µs | torch.compile 59.0 µs | **7.04x** |
@@ -235,6 +235,7 @@ These are reported in full in the phase documents. In summary:
 - **Softmax at 128 columns** and **many vocabulary-width rows** (≥ 30,522 columns × 128 rows) favour the baselines. The first is launch-latency bound. The second exceeds register residency ([phase 13](results/phase-13-softmax.md)).
 - **GPT-2 against PyTorch's fused SDPA attention:** stock SDPA never materializes the score matrix. Against that baseline the eager ccml forward is 1.14–1.43x slower, and compiled/graph modes are slower too. The per-op dispatch cost is measured ([`model_dispatch.csv`](../results/sm_75/pytorch_extension/model_dispatch.csv)). A fused flash-style attention kernel is the natural next step.
 - **Matmul `AUTO` is not tuned yet.** `ccml_matmul_*` with `CCML_MATMUL_AUTO` still resolves to the shared-memory tiled kernel (`src/matmul/matmul.cu:36`), so the decode wins above need `CCML_MATMUL_SPLIT_K` or `ops.linear`, which `patch_model` uses. The demo notebook's AUTO decode GEMM shows 0.18x of PyTorch for this reason.
+- **BF16 torch.compile baseline.** On 29 BF16 row-wise pairs the torch.compile time equals the eager time exactly, which suggests Inductor fell back to eager. BF16 "vs torch.compile" counts should therefore be read as vs eager.
 - **Measurement conditions:** clocks cannot be locked on Kaggle. Clocks are recorded per row. The matmul and softmax headline wins are clock-checked; the pooled win counts in §2.1 are confidence-interval comparisons, with clocks recorded but not normalized. Hardware counters come from sm_89 and timings from sm_75. BF16 Tensor Core kernels are verified on sm_89 only; the T4 has no BF16 Tensor Cores. Shapes come from published model architectures, not production traces.
 
 ---

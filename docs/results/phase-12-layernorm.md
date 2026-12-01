@@ -71,12 +71,14 @@ Same session, same shapes, warm L2. A win needs non-overlapping 95% CIs. Source:
 
 | Kernel | Baseline | FP32 | FP16 | BF16 | Total wins | Median speedup | Best |
 |---|---|---|---|---|---|---|---|
-| layernorm | torch.compile | **38/38** (2.29x) | **37/38** (2.33x) | 20/38 (1.01x) | **95/114** | 1.92x | **21.2x** |
+| layernorm | torch.compile | **38/38** (2.29x) | **37/38** (2.33x) | 20/38 (1.01x)\* | **95/114** | 1.92x | **7.13x** (FP32) |
 | layernorm | PyTorch eager | **36/38** (2.02x) | 30/38 (1.82x) | 20/38 (1.01x) | 86/114 | 1.72x | **57.8x** |
 | layernorm | Triton | 24/38 (1.28x) | 23/38 (1.34x) | 15/38 (0.91x) | 62/114 | 1.13x | 5.06x |
 | residual layernorm | PyTorch eager | **38/38** (2.13x) | **38/38** (2.61x) | **37/38** (1.62x) | **113/114** | 1.92x | **14.5x** |
 | residual layernorm | torch.compile | 34/38 (1.64x) | 35/38 (1.69x) | **37/38** (1.63x) | **106/114** | 1.65x | **6.32x** |
 | residual layernorm | ccml separate | 19/38 (1.03x) | 32/38 (1.21x) | 32/38 (1.17x) | 83/114 | 1.16x | 1.86x |
+
+\* On 14 of the 38 BF16 shapes the torch.compile time equals the eager time exactly, which suggests Inductor fell back to eager for BF16.
 
 Representative rows (FP16):
 
