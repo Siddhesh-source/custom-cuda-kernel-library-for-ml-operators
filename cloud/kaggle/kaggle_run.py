@@ -8,7 +8,9 @@ Jobs (scripts/kaggle_job.sh defines what each one does)
 -------------------------------------------------------
     sanitize                    ctest, Python helper tests, compute-sanitizer
     model                       PyTorch extension build + pytest, GPT-2 parity and
-                                latency (the only job with internet access)
+                                latency (internet access)
+    demo                        executes notebooks/demo.ipynb end to end and returns
+                                the executed copy (internet access)
     matmul, layernorm, softmax  every implementation of one operator, C++ and
                                 Python, in one session on one GPU
     all                         everything in a single session
@@ -57,11 +59,14 @@ PUSH_ROOT = HERE / "_build"
 OUTPUT_ROOT = HERE / "_output"
 
 DEFAULT_JOBS = ["sanitize", "matmul", "layernorm", "softmax"]
-KNOWN_JOBS = set(DEFAULT_JOBS) | {"all", "build", "model"}
+KNOWN_JOBS = set(DEFAULT_JOBS) | {"all", "build", "model", "demo"}
 # Jobs whose session gets internet access (user decision, 2026-11-17: the
 # model job downloads GPT-2 small and WikiText-2 from Hugging Face). Every
 # other job stays offline.
-INTERNET_JOBS = {"model"}
+INTERNET_JOBS = {"model", "demo"}
+# The demo notebook reads the committed comparison tables (small CSVs); every
+# other results/ file stays out of the payload.
+DEMO_EXTRA_DIRS = ["results/sm_75/report"]
 # Excluded from the payload. profiles/ (Nsight reports, MBs) and results/ (CSVs)
 # are outputs, not inputs: a session never reads them, and packing them would
 # grow the payload past Kaggle's script limit.
@@ -162,6 +167,12 @@ def build_payload(job: str, impls: str) -> str:
                 else:
                     tar.add(full, arcname=relative)
                 file_count += 1
+        if job == "demo":
+            for extra in DEMO_EXTRA_DIRS:
+                for full in sorted((REPO_ROOT / extra).glob("*")):
+                    if full.is_file():
+                        tar.add(full, arcname=full.relative_to(REPO_ROOT).as_posix())
+                        file_count += 1
 
     encoded = base64.b64encode(buffer.getvalue()).decode("ascii")
     print("packed " + str(file_count) + " files into "

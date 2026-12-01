@@ -9,7 +9,8 @@
 #   matmul | layernorm | softmax  every implementation of ONE operator, C++ and
 #                               Python, in this one session
 #   model                       PyTorch extension (build, pytest) and GPT-2
-#                               parity + latency; the only job with internet
+#                               parity + latency (internet)
+#   demo                        executes notebooks/demo.ipynb (internet)
 #   all                         everything, sequentially (one session)
 #
 # Splitting by operator, never by implementation, keeps every comparison in a
@@ -176,10 +177,33 @@ run_model() {
   profile_model > "$OUT/logs/model_nsys.log" 2>&1 || echo "nsys failed"
 }
 
+run_demo() {
+  step "PyTorch extension: build"
+  CCML_BUILD_DIR="$BUILD" "$PY" -m pip install --no-build-isolation --no-deps \
+    "$SRC/python/ccml_ext" > "$OUT/logs/ext_build.log" 2>&1
+  echo "pip install exit $?"; tail -3 "$OUT/logs/ext_build.log"
+  "$PY" -c "import transformers" 2>/dev/null \
+    || "$PY" -m pip install -q transformers > "$OUT/logs/demo_deps.log" 2>&1
+  step "execute notebooks/demo.ipynb"
+  mkdir -p "$RES/demo"
+  CCML_BUILD_DIR="$BUILD" "$PY" -m jupyter nbconvert --to notebook --execute \
+    --ExecutePreprocessor.timeout=1800 --allow-errors \
+    --output-dir "$RES/demo" --output demo.ipynb "$SRC/notebooks/demo.ipynb" 2>&1 | tail -5
+  echo "nbconvert exit ${PIPESTATUS[0]}"
+  "$PY" - "$RES/demo/demo.ipynb" <<'PYEOF'
+import json, sys
+nb = json.load(open(sys.argv[1]))
+errs = [o for c in nb["cells"] for o in c.get("outputs", []) if o.get("output_type") == "error"]
+print("notebook cells with errors:", len(errs))
+for o in errs: print("  ", o.get("ename"), o.get("evalue", "")[:200])
+PYEOF
+}
+
 case "$JOB" in
   sanitize) run_sanitize ;;
   matmul|layernorm|softmax) run_op "$JOB" ;;
   model) run_model ;;
+  demo) run_demo ;;
   all) run_sanitize; for op in matmul layernorm softmax; do run_op "$op"; done ;;
   *) echo "unknown job: $JOB"; exit 2 ;;
 esac
