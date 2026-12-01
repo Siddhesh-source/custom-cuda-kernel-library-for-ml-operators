@@ -29,7 +29,7 @@ const THEME = {
 
 const pres = new pptxgen();
 pres.layout = "LAYOUT_WIDE"; // 13.333 x 7.5, as in the reference
-pres.title = "Beating the Vendor Where Inference Lives";
+pres.title = "Custom CUDA Kernel Library for Common ML Operators";
 pres.author = "Siddhesh Chaudhari, Shishir Chandanshiv, Om Chavan, Arya Deshmukh, Atharv Dhole";
 pres.company = "Vishwakarma Institute of Technology, Pune";
 pres.theme = { headFontFace: THEME.headFontFace, bodyFontFace: THEME.bodyFontFace };
@@ -137,8 +137,8 @@ const CHART_BASE = () => ({
       s.addShape(pres.shapes.RECTANGLE, { x, y: 0.85, w: 0.45, h: 0.45, fill: { color: i === 3 ? COL.navy : COL.white }, line: { color: COL.navy, width: 1.5 }, objectName: nm("motif") });
       if (i < 3) s.addShape(pres.shapes.LINE, { x: x + 0.45, y: 1.075, w: 0.3, h: 0, line: { color: COL.navy, width: 1.5 }, objectName: nm("motif-link") });
     }
-    s.addText("Beating the Vendor Where\nInference Lives", { placeholder: "title" });
-    s.addText("Shape-specialized and fused CUDA kernels for transformer operators", { placeholder: "subtitle" });
+    s.addText("Custom CUDA Kernel Library\nfor Common ML Operators", { placeholder: "title" });
+    s.addText("Beating the vendor where inference lives: shape-specialized and fused kernels", { placeholder: "subtitle" });
     s.addShape(pres.shapes.LINE, { x: M, y: 4.5, w: CW, h: 0, line: { color: COL.line, width: 1 }, objectName: nm("rule") });
     const lab = { fontSize: 12, color: COL.muted };
     txt(s, "Project guide", Object.assign({ x: M, y: 4.68, w: 3.6, h: 0.28 }, lab));
