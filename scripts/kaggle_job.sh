@@ -46,6 +46,7 @@ echo "setup_env exit $?"; cat "$RES/env_$JOB.txt"
 PY="$VENV/bin/python"
 "$PY" -c "import torch" 2>/dev/null || PY="${CCML_PYTHON:-python3}"
 echo "python for this job: $PY"
+echo "payload commit: ${CCML_COMMIT:-unknown}"
 
 run_sanitize() {
   step "correctness tests (ctest)"
@@ -135,6 +136,26 @@ run_op() {
   fi
 }
 
+profile_model() (
+  local profile_dir="$RES/nsys" scratch report
+  scratch=$(mktemp -d) || return 1
+  trap 'rm -f -- "$scratch"/gpt2_b1_s128.*; rmdir -- "$scratch"' EXIT
+  report="$scratch/gpt2_b1_s128.nsys-rep"
+  CCML_BUILD_DIR="$BUILD" nsys profile -t cuda,nvtx --sample=none \
+    --capture-range=cudaProfilerApi --capture-range-end=stop \
+    -o "$scratch/gpt2_b1_s128" "$PY" "$SRC/scripts/model_bench.py" \
+    --profile-eager --batches 1 --seqs 128 || return 1
+  mkdir -p "$profile_dir" || return 1
+  if [[ $(wc -c < "$report") -lt 5000000 ]]; then
+    cp "$report" "$profile_dir/" || return 1
+  else
+    echo "nsys report excluded: exceeds the 5 MB limit"
+  fi
+  nsys stats --report cuda_gpu_kern_sum --format csv --output - "$report" \
+    > "$scratch/gpt2_b1_s128.csv" || return 1
+  cp "$scratch/gpt2_b1_s128.csv" "$profile_dir/gpt2_b1_s128_cuda_gpu_kern_sum.csv"
+)
+
 run_model() {
   step "PyTorch extension: build (torch.utils.cpp_extension, CUDAExtension)"
   CCML_BUILD_DIR="$BUILD" "$PY" -m pip install --no-build-isolation --no-deps \
@@ -151,6 +172,8 @@ run_model() {
   CCML_BUILD_DIR="$BUILD" "$PY" "$SRC/scripts/model_bench.py" --out-dir "$RES" \
     2> "$OUT/logs/model_bench.log"
   echo "exit $?"; tail -40 "$OUT/logs/model_bench.log"
+  step "GPT-2 small: optional Nsight Systems profile"
+  profile_model > "$OUT/logs/model_nsys.log" 2>&1 || echo "nsys failed"
 }
 
 case "$JOB" in
