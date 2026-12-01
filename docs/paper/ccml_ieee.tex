@@ -1,7 +1,6 @@
 \documentclass[conference]{IEEEtran}
 \IEEEoverridecommandlockouts
-% Draft, 6 pages. Compile with pdflatex. Figures are the committed T4 plots in
-% results/sm_75/plots/; on Overleaf, upload them into a folder named figures/.
+% Compile with pdflatex. Figures are read from figures/.
 % Every number comes from a committed CSV or log in the ccml repository.
 
 \usepackage{cite}
@@ -25,19 +24,12 @@
 
 \title{Beating the Vendor Where Inference Lives: Shape-Specialized and Fused CUDA Kernels for Transformer Operators on a Power-Capped Turing GPU}
 
-% TODO: confirm the author list, order, affiliations and e-mail addresses.
 \author{
 \IEEEauthorblockN{1\textsuperscript{st} Siddhesh K. Chaudhari}
 \IEEEauthorblockA{\textit{Dept. of AI\&DS} \\
 \textit{Vishwakarma Institute of Technology}\\
 Pune, India \\
 siddhesh.chaudhari241@vit.edu}
-% \and
-% \IEEEauthorblockN{2\textsuperscript{nd} Co-author / Guide}
-% \IEEEauthorblockA{\textit{Dept. of AI\&DS} \\
-% \textit{Vishwakarma Institute of Technology}\\
-% Pune, India \\
-% name@vit.edu}
 }
 
 \maketitle
@@ -454,9 +446,7 @@ Future work:
 \end{itemize}
 
 \section*{Acknowledgment}
-% TODO: edit to match your institution.
-% TODO: add the guide's and the Head of Department's names where marked.
-The author is grateful to BRACT's Vishwakarma Institute of Technology, Pune, and its Director, Prof.~Dr.~Rajesh Jalnekar, for an environment that encourages independent research. Sincere thanks go to the Head and faculty of the Department of Artificial Intelligence and Data Science, and to the project guide, for their guidance, critical reviews of the methodology and encouragement throughout this work. The author thanks Kaggle for the free GPU sessions on which every timing in this paper was measured, and NVIDIA for the CUDA toolkit, cuBLAS, cuDNN, compute-sanitizer and the Nsight profilers that made the correctness and hardware-counter analysis possible. Finally, the author acknowledges the open-source communities behind PyTorch, Triton and Hugging Face Transformers, and the creators of the GPT-2 weights and the WikiText-2 corpus, whose openly released work enabled the end-to-end evaluation.
+The author is grateful to BRACT's Vishwakarma Institute of Technology, Pune, and its Director, Prof.~Dr.~Rajesh Jalnekar, for an environment that encourages independent research. The author sincerely thanks Dr.~Shital Dongre, Head of the Department of Artificial Intelligence and Data Science, for her support and for providing the resources and academic environment that made this work possible, and is deeply indebted to the project guide, Prof.~Minal Y. Barhate, for her constant guidance, critical reviews of the methodology and encouragement throughout this work. The author also thanks the faculty of the department for their valuable feedback. The author thanks Kaggle for the free GPU sessions on which every timing in this paper was measured, and NVIDIA for the CUDA toolkit, cuBLAS, cuDNN, compute-sanitizer and the Nsight profilers that made the correctness and hardware-counter analysis possible. Finally, the author acknowledges the open-source communities behind PyTorch, Triton and Hugging Face Transformers, and the creators of the GPT-2 weights and the WikiText-2 corpus, whose openly released work enabled the end-to-end evaluation.
 
 \begin{thebibliography}{00}
 \footnotesize\setlength{\itemsep}{0pt}
