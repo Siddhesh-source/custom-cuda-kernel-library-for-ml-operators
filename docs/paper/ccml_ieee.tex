@@ -15,6 +15,8 @@
 \usepackage{booktabs}
 \usepackage{tikz}
 \usetikzlibrary{positioning,arrows.meta,shapes.geometric}
+\usepackage{enumitem}
+\setlist{nosep,leftmargin=*}
 \usepackage[hidelinks]{hyperref}
 \graphicspath{{figures/}{../../results/sm_75/plots/}}
 \newcommand{\us}{\,$\mu$s}
@@ -41,33 +43,59 @@ siddhesh.chaudhari241@vit.edu}
 \maketitle
 
 \begin{abstract}
-Vendor libraries are tuned for general shapes. Transformer inference instead spends much of its time on decode GEMMs with one to sixteen rows, and on memory-bound row-wise operators that frameworks split into several kernels. We ask where hand-written kernels beat vendor and compiler baselines, and which optimizations produce the gain. We build \textit{ccml}, a CUDA C++ library of 22 kernel algorithms for GEMM, layer normalization and softmax in FP32, FP16 and BF16, with a C ABI and a PyTorch extension. Each optimization is one isolated step backed by a pre-registered hypothesis and Nsight Compute evidence. On a 70\,W Tesla T4, over 146 shapes from GPT-2, BERT and a Llama-style 1B model, we compare against cuBLAS, cuBLASLt, cuDNN, PyTorch eager, \texttt{torch.compile} and Triton. Only rows that pass a float64 gate are timed, and only non-overlapping 95\% confidence intervals count as wins. ccml wins 1,572 of 2,521 decided comparisons (62.4\%). FP16 split-K beats cuBLAS on 21 of 23 decode shapes, by up to 1.69$\times$ after clock normalization. Fused masked softmax beats PyTorch on 96 of 96 shapes (median 3.18$\times$), and layer norm beats \texttt{torch.compile} on all 38 FP32 shapes. Row-wise kernels reach 93--111\% of measured DRAM bandwidth. In GPT-2 the kernels change perplexity by $-0.017$\% and are 1.04--1.13$\times$ faster than the like-for-like eager model. Large FP16 GEMMs remain at 0.61$\times$ of cuBLAS.
+Vendor GPU libraries are tuned for the average shape. Transformer inference is not average: it spends much of its time on decode GEMMs with one to sixteen rows, and on memory-bound row-wise operators that frameworks split into several kernels. We ask on which shapes and data types hand-written kernels outperform vendor and compiler baselines, and which individual optimizations account for the gain. We present \textit{ccml}, an open-source CUDA C++ library of 22 kernel algorithms for GEMM, layer normalization and softmax in FP32, FP16 and BF16, exposed through a C ABI and a \texttt{torch.compile}-traceable PyTorch extension. Every optimization is one isolated step, backed by a hypothesis written before the code and by Nsight Compute evidence. On a 70\,W Tesla T4 we evaluate 146 shapes from GPT-2, BERT and a Llama-style 1B model against cuBLAS, cuBLASLt, cuDNN, PyTorch eager, \texttt{torch.compile} and Triton, timing only rows that pass a float64 correctness gate and counting a win only when 95\% confidence intervals do not overlap. ccml wins 1,572 of 2,521 decided comparisons (62.4\%). FP16 split-K beats cuBLAS on 21 of 23 decode shapes (up to 1.69$\times$, clock-normalized); fused masked softmax beats PyTorch on 96 of 96 shapes (median 3.18$\times$); and layer norm beats \texttt{torch.compile} on all 38 FP32 shapes. Row-wise kernels reach 93--111\% of measured DRAM bandwidth, and in GPT-2 the kernels preserve perplexity ($-0.017$\%) while running 1.04--1.13$\times$ faster than the like-for-like eager model. We distil the results into five findings and practical guidelines, and report the remaining losses: large FP16 GEMMs reach 0.61$\times$ of cuBLAS.
 \end{abstract}
 
 \begin{IEEEkeywords}
-CUDA, GPU kernels, Tensor Cores, split-K, layer normalization, softmax, kernel fusion, roofline, transformer inference.
+CUDA, GPU kernels, Tensor Cores, GEMM, split-K, layer normalization, softmax, kernel fusion, roofline model, performance evaluation, transformer inference.
 \end{IEEEkeywords}
 
 %=====================================================================
 \section{Introduction}
 
-Transformer inference is dominated by GEMM, layer normalization and softmax. Production stacks route these operators to cuBLAS and cuDNN, or to compiler-generated kernels from Inductor and Triton, all tuned to perform well across a wide range of shapes. A deployed model, however, executes a small fixed set of shapes. Decode GEMMs have as few as one row and expose little output parallelism. Normalization and softmax are memory-bound and surrounded by elementwise operations, and each separate kernel pays its own DRAM round trip~\cite{ivanov2021data}. Kernel speed claims are also easily distorted by unchecked numerics, uncontrolled clocks and cherry-picked shapes~\cite{hoefler2015scientific}.
+Transformers~\cite{vaswani2017attention} now underpin language models from BERT~\cite{devlin2019bert} and GPT-2~\cite{radford2019language} to LLaMA~\cite{touvron2023llama}, and inference cost dominates their deployment~\cite{pope2023efficiently,kwon2023vllm}. Three operators carry most of the work: GEMM, layer normalization and softmax. Production stacks route them to cuBLAS and cuDNN~\cite{chetlur2014cudnn}, or to compiler-generated kernels~\cite{ansel2024pytorch2,tillet2019triton}, tuned for performance across a very wide shape space. A deployed model, however, executes a small, fixed set of shapes:
+\begin{itemize}
+\item \textbf{Decode GEMMs} have as few as one row, so output tiling alone exposes little parallelism.
+\item \textbf{Normalization and softmax} are memory-bound and surrounded by elementwise operations. Each separate kernel pays its own DRAM round trip~\cite{ivanov2021data}.
+\end{itemize}
+Performance engineering at this level remains one of the largest untapped sources of speed~\cite{leiserson2020plenty}. It is also easy to get wrong: unchecked numerics, uncontrolled clocks and cherry-picked shapes all distort kernel speed claims~\cite{hoefler2015scientific}.
 
 We ask: \textbf{(RQ1)} on which shapes and dtypes can hand-written kernels beat cuBLAS, cuDNN, PyTorch and \texttt{torch.compile}; and \textbf{(RQ2)} which optimizations produce the gain, and by what hardware mechanism. Our contributions are:
 \begin{enumerate}
-\item \textbf{ccml}, a library of 22 kernel algorithms in three dtypes, including three fused operators and \texttt{torch.compile}-traceable custom ops.
-\item \textbf{Three complete optimization ladders}, one step at a time with Nsight Compute evidence. They reach 11.0$\times$ (FP32 GEMM), 48.8$\times$ (to FP16 \texttt{mma.sync}), 16.2$\times$ (layer norm) and 8.1$\times$ (softmax).
-\item \textbf{A conservative evaluation} of 2,676 shape--dtype--baseline pairs built from 13,817 gated timed rows, with CI-based wins and clock-normalized headline wins.
-\item \textbf{End-to-end integration} into GPT-2 small, with quality preserved and the remaining overhead attributed.
+\item \textbf{ccml}, an open-source library of 22 kernel algorithms in three dtypes. It includes three fused operators (GEMM epilogue, residual layer norm, masked softmax) and \texttt{torch.compile}-traceable custom ops.
+\item \textbf{Three complete, attributable optimization ladders}. Each step has a hypothesis written before the code and Nsight Compute evidence. They reach 11.0$\times$ (FP32 GEMM), 48.8$\times$ (to FP16 \texttt{mma.sync}), 16.2$\times$ (layer norm) and 8.1$\times$ (softmax).
+\item \textbf{A statistically conservative evaluation protocol}: 2,676 shape--dtype--baseline pairs from 13,817 timed rows that passed the float64 correctness gate, with CI-based wins and clock normalization. The protocol transfers to any kernel study on GPUs whose clocks cannot be locked.
+\item \textbf{End-to-end validation} in GPT-2 small, with quality preserved and the remaining overhead attributed to a measured cause.
 \end{enumerate}
 
-\textit{Related work.}
+\textit{Key findings.}
 \begin{itemize}
-\item \textbf{GEMM.} Register blocking~\cite{volkov2008benchmarking} underlies CUTLASS~\cite{cutlass}. Tensor Cores are exposed through WMMA and \texttt{mma.sync}~\cite{markidis2018tensor,jia2019dissecting}. Split-K and Stream-K~\cite{osama2023streamk} restore parallelism for small $M$.
-\item \textbf{Row-wise operators.} Welford's update~\cite{welford1962note} gives single-pass variance for layer norm~\cite{ba2016layer}. The online softmax normalizer~\cite{milakov2018online} also underlies FlashAttention~\cite{dao2022flashattention}.
-\item \textbf{Compilers.} TVM~\cite{chen2018tvm}, Triton~\cite{tillet2019triton} and PyTorch~2~\cite{ansel2024pytorch2} generate fused kernels automatically.
-\item \textbf{Gap.} We know of no study that builds all three operators through individually justified ladders, then evaluates them shape-by-shape against vendor, framework and compiler baselines under a correctness gate and a CI win rule.
+\item \textbf{F1:} Split-K beats cuBLAS on 21 of 23 FP16 decode shapes.
+\item \textbf{F2:} Fusing memory-bound chains wins against every framework baseline (96/96 for masked softmax).
+\item \textbf{F3:} FP64 accumulation, often assumed safe, costs 4--11$\times$ on throttled-FP64 GPUs; a pivot-shifted FP32 Welford recovers the same accuracy class.
+\item \textbf{F4:} Row-wise operators reach the DRAM roofline in all three dtypes.
+\item \textbf{F5:} End to end, Python dispatch (9.7--16.8\us\ per call) and fused SDPA attention, not kernel speed, bound the remaining gap.
 \end{itemize}
+
+%=====================================================================
+\section{Related Work}
+
+\textit{Dense GEMM on GPUs.}
+\begin{itemize}
+\item \textbf{Blocking.} Goto and van de Geijn formalized cache-aware GEMM blocking~\cite{goto2008anatomy}. Volkov and Demmel showed that register blocking, not occupancy, is the key to near-peak GPU GEMM~\cite{volkov2008benchmarking}; MAGMA~\cite{nath2010improved} and CUTLASS~\cite{cutlass} build on this.
+\item \textbf{Small and batched shapes.} Batched and small GEMMs have been studied for HPC workloads~\cite{abdelfattah2016performance}. Split-K and Stream-K~\cite{osama2023streamk} restore parallelism when $M$ is small.
+\item \textbf{Tensor Cores.} Their behaviour has been characterized by microbenchmarks~\cite{markidis2018tensor,jia2018dissecting,jia2019dissecting,wong2010demystifying} and exploited for half-precision GEMM~\cite{yan2020demystifying}. Analytical GPU models~\cite{hong2009analytical} and the roofline~\cite{williams2009roofline} bound the attainable throughput.
+\end{itemize}
+
+\textit{Row-wise operators and numerics.} Layer norm~\cite{ba2016layer} needs per-row moments. Welford's update~\cite{welford1962note} and its parallel merge~\cite{chan1983algorithms} avoid the cancellation analysed by Higham~\cite{higham2002accuracy}. The online softmax normalizer~\cite{milakov2018online} underlies FlashAttention~\cite{dao2022flashattention,dao2024flashattention2}. Mixed precision~\cite{micikevicius2018mixed} and BF16~\cite{kalamkar2019study} motivate our three-dtype design.
+
+\textit{Fused transformer kernels.}
+\begin{itemize}
+\item \textbf{Inference systems.} Megatron-LM~\cite{shoeybi2019megatron}, DeepSpeed-Inference~\cite{aminabadi2022deepspeed}, TurboTransformers~\cite{fang2021turbotransformers} and LightSeq~\cite{wang2021lightseq} ship hand-fused kernels and report end-to-end speedups.
+\item \textbf{Compilers.} TVM~\cite{chen2018tvm}, Ansor~\cite{zheng2020ansor}, Halide~\cite{ragankelley2013halide}, Triton~\cite{tillet2019triton} and PyTorch~2~\cite{ansel2024pytorch2,paszke2019pytorch} generate fused kernels automatically.
+\end{itemize}
+
+\textit{Gap.} Systems papers report end-to-end gains without per-optimization attribution. Compiler papers compare against vendor libraries without a correctness gate on every timed row. To our knowledge, no study builds all three operators through individually justified ladders in three dtypes and evaluates them shape-by-shape against vendor, framework \emph{and} compiler baselines under a float64 gate and a CI win rule. Nor does any study then carry the result into a real model with attributed overheads. ccml fills this gap.
 
 %=====================================================================
 \section{System Design}
@@ -108,7 +136,7 @@ We ask: \textbf{(RQ1)} on which shapes and dtypes can hand-written kernels beat 
 \begin{itemize}
 \item Each \texttt{algo} value selects one kernel. \texttt{AUTO} dispatches from a table built from measurements.
 \item A single launch macro validates every launch configuration and checks \texttt{cudaGetLastError}.
-\item 16-bit values are widened on load, computed in FP32 and rounded once on store.
+\item 16-bit values are widened on load, computed in FP32 and rounded once on store~\cite{micikevicius2018mixed}.
 \end{itemize}
 
 \textit{GEMM.} The ladder is na\"ive $\rightarrow$ shared-memory tiling $\rightarrow$ $8{\times}8$ register blocking $\rightarrow$ 128-bit conflict-free access $\rightarrow$ register-prefetch double buffering (\texttt{cp.async} needs sm\_80) $\rightarrow$ WMMA $\rightarrow$ \texttt{mma.sync.m16n8k8} with \texttt{ldmatrix} on an XOR-swizzled layout. Three enhancements follow: split-K (Algorithm~\ref{alg:splitk}), a threadblock swizzle, and a fused bias/GELU/residual epilogue. The atomic split-K variant is non-deterministic: it differed bitwise in 19 of 19 runs.
@@ -127,7 +155,7 @@ We ask: \textbf{(RQ1)} on which shapes and dtypes can hand-written kernels beat 
 \end{algorithmic}
 \end{algorithm}
 
-\textit{Layer norm.} The ladder is two-pass FP64 $\rightarrow$ WELFORD $\rightarrow$ WARP\_PER\_ROW (row in registers) $\rightarrow$ VECTORIZED. WELFORD makes one FP32 pass over pivot-shifted data $x'=x-x_0$, merging per-lane states by warp shuffle:
+\textit{Layer norm.} The ladder is two-pass FP64 $\rightarrow$ WELFORD $\rightarrow$ WARP\_PER\_ROW (row in registers) $\rightarrow$ VECTORIZED. WELFORD makes one FP32 pass over pivot-shifted data $x'=x-x_0$, merging per-lane states by warp shuffle with the parallel update of~\cite{chan1983algorithms}:
 \begin{equation}
 \mu_n=\mu_{n-1}+\tfrac{x'_n-\mu_{n-1}}{n},\ \ M_n=M_{n-1}+(x'_n-\mu_{n-1})(x'_n-\mu_n).
 \end{equation}
@@ -143,16 +171,16 @@ m_j=\max(m_{j-1},x_j),\quad d_j=d_{j-1}e^{m_{j-1}-m_j}+e^{x_j-m_j}.
 \item The fused operator computes $\mathrm{softmax}(\alpha x+\text{mask})$ with a causal or additive mask applied during the load.
 \end{itemize}
 
-\textit{PyTorch.} \texttt{ccml\_ext} (\texttt{CUDAExtension}) runs on the current stream. It registers \texttt{torch.library} custom ops with fake implementations, so \texttt{torch.compile} traces through them. \texttt{patch\_model()} swaps 25 LayerNorms, 36 Linears, 12 fused Linear+GELU blocks and all 12 attention softmaxes of GPT-2.
+\textit{PyTorch.} \texttt{ccml\_ext} (\texttt{CUDAExtension}~\cite{paszke2019pytorch}) runs on the current stream. It registers \texttt{torch.library} custom ops with fake implementations, so \texttt{torch.compile} traces through them. \texttt{patch\_model()} swaps 25 LayerNorms, 36 Linears, 12 fused Linear+GELU blocks and all 12 attention softmaxes of GPT-2.
 
 %=====================================================================
 \section{Methodology}
 
-\textit{Platform.} Kaggle Tesla T4: sm\_75, 40 SMs, 70\,W cap, CUDA 13.0, PyTorch 2.11, Triton 3.6.
+\textit{Platform.} Kaggle Tesla T4~\cite{nvidia2018turing}: sm\_75, 40 SMs, 70\,W cap, CUDA 13.0~\cite{nvidia2024cuda}, PyTorch 2.11, Triton 3.6.
 \begin{itemize}
 \item \textbf{Measured peaks:} 7.65 FP32 TFLOPS (8.14 theoretical), 48.4 FP16 Tensor Core TFLOPS (65.1) and 227.6\,GB/s (320.1). The T4 has no BF16 Tensor Cores.
 \item \textbf{Clocks} cannot be locked, so NVML logs clock, temperature and throttle reason on every row.
-\item \textbf{Counters} are blocked on Kaggle. Nsight Compute data therefore comes from an RTX~3050 (sm\_89) and is never mixed with T4 timings in a table.
+\item \textbf{Counters} are blocked on Kaggle. Nsight Compute~\cite{nvidia2024nsight} data therefore comes from an RTX~3050 (sm\_89) and is never mixed with T4 timings in a table.
 \end{itemize}
 
 \textit{Workloads.} 146 shapes from GPT-2 S/M, BERT-base and a Llama-style 1B model (hidden 2,048, vocabulary 32,000):
@@ -270,14 +298,12 @@ Llama LM-head $1{\times}32000{\times}2048$, split-K & 534.5 & 733.2 & 1.37$\time
 
 \begin{figure}[!t]
 \centerline{\includegraphics[width=\columnwidth]{softmax_fusion.png}}
-\vspace{1mm}
-\centerline{\includegraphics[width=\columnwidth]{layernorm_fusion.png}}
-\caption{Fusion versus separate kernels on the T4: masked softmax (top) and residual layer norm (bottom).}
+\caption{Masked softmax: fused kernel versus separate scale, mask and softmax kernels (T4).}
 \label{fig:fusion}
 \end{figure}
 
 \subsection{RQ2: Attribution Along the Ladders}
-Table~\ref{tab:ladder} follows one shape per operator through every rung, Fig.~\ref{fig:ladder} gives the per-step medians, and Table~\ref{tab:ncu} ties each step to a hardware counter.
+Table~\ref{tab:ladder} follows one shape per operator through every rung, and Table~\ref{tab:ncu} ties each step to a hardware counter.
 \begin{itemize}
 \item \textbf{GEMM, over 76 shapes:} the large-shape medians are 5.02$\times$ (register blocking), 1.43$\times$ (vectorization), 1.05$\times$ (double buffering), 2.83$\times$ (WMMA) and 1.53$\times$ (\texttt{mma.sync}). Split-K adds 1.18$\times$ on decode shapes. Double buffering matches cuBLAS FP32 at 44.6\% of peak.
 \item \textbf{Welford:} the two-pass kernel kept the FP64 pipe 87\% busy with DRAM at 13\%. Welford reaches 77\% DRAM, so FP64 accumulation was costing 4--11$\times$ on a GPU with throttled FP64.
@@ -316,12 +342,6 @@ Warp per row & 57.3 & \textbf{8.1$\times$} & 96.5 \\
 \end{tabular}
 \end{table}
 
-\begin{figure}[!t]
-\centerline{\includegraphics[width=\columnwidth]{ladder.png}}
-\caption{Per-step speedups along the three ladders (T4, median over matched shapes).}
-\label{fig:ladder}
-\end{figure}
-
 \begin{table}[!t]
 \caption{Nsight Compute Evidence (sm\_89)}
 \label{tab:ncu}
@@ -354,7 +374,7 @@ Fused residual LN & time (2$\rightarrow$1 kernel) & 71.5$\rightarrow$18.6\us \\
 
 \textit{Accuracy.} Worst-case errors against float64 are $6.2{\times}10^{-2}$ (FP16 GEMM), $1.6{\times}10^{-2}$ (BF16 layer norm) and $1.9{\times}10^{-3}$ (BF16 softmax). They are identical digit for digit on sm\_75 and sm\_89, and deterministic split-K is bitwise reproducible.
 
-\textit{GPT-2 small.} On 4,096 WikiText-2~\cite{merity2017pointer} tokens, perplexity is 37.75889 for stock FP16 and 37.75262 for ccml ($-0.017$\%). The FP32 reference is 37.74784, so ccml is 2.3$\times$ closer to FP32 than stock FP16. Against stock GPT-2~\cite{radford2019language} with the same unfused attention, ccml in eager mode is faster on every shape (Table~\ref{tab:gpt2}).
+\textit{GPT-2 small.} On 4,096 WikiText-2~\cite{merity2017pointer} tokens (Hugging Face weights~\cite{wolf2020transformers}), perplexity is 37.75889 for stock FP16 and 37.75262 for ccml ($-0.017$\%). The FP32 reference is 37.74784, so ccml is 2.3$\times$ closer to FP32 than stock FP16. Against stock GPT-2~\cite{radford2019language} with the same unfused attention, ccml in eager mode is faster on every shape (Table~\ref{tab:gpt2}).
 
 \begin{table}[!t]
 \caption{GPT-2 Small Forward Latency, FP16 (T4, median $\mu$s)}
@@ -377,6 +397,16 @@ $8{\times}512$ & 128,983 & 114,237$^\ast$ & \textbf{1.13$\times$} \\
 %=====================================================================
 \section{Discussion}
 \label{sec:disc}
+
+\textit{Implications for practitioners.}
+\begin{enumerate}
+\item Route $M\le16$ GEMMs to a split-K kernel rather than the library default.
+\item Fuse every residual, bias, scale and mask into the adjacent normalization or softmax.
+\item Accumulate in FP32 with a pivot shift, not in FP64.
+\item Keep short rows in registers: one warp per row up to 1,024 columns.
+\item Move dispatch into C++ or capture it in CUDA Graphs before expecting kernel wins to show end to end.
+\end{enumerate}
+Inference systems that hand-fuse kernels~\cite{aminabadi2022deepspeed,fang2021turbotransformers,wang2021lightseq} apply several of these rules implicitly. Our ladders quantify each one in isolation.
 
 \textit{Where specialization wins.} Hand-written kernels win in three regimes:
 \begin{itemize}
@@ -412,14 +442,24 @@ Hand-written CUDA kernels beat vendor libraries and compilers on a T4 where tran
 \item Layer norm beats \texttt{torch.compile} on every FP32 shape.
 \item All three ladders reach an order of magnitude, and the row-wise kernels reach the DRAM roofline.
 \end{itemize}
-Every claim survives a float64 gate and a CI test, and every gain is tied to a hardware mechanism. Future work: a fused flash-style attention kernel, a measured matmul AUTO, C++-side dispatch, and \texttt{cp.async} and BF16 Tensor Core pipelines on sm\_80+.
+Every claim survives a float64 gate and a CI test, and every gain is tied to a hardware mechanism. The evaluation protocol (gate, interleaving, CI wins, clock normalization) transfers directly to other accelerators and operators.
+
+Future work:
+\begin{itemize}
+\item a fused flash-style attention kernel~\cite{dao2024flashattention2}, to close the remaining end-to-end gap;
+\item a measured matmul AUTO, and C++-side dispatch;
+\item \texttt{cp.async} multistage and BF16 Tensor Core pipelines on sm\_80+;
+\item Stream-K~\cite{osama2023streamk} for mid-size shapes;
+\item a broader cross-architecture study on Ampere and Hopper GPUs.
+\end{itemize}
 
 \section*{Acknowledgment}
 % TODO: edit to match your institution.
-The author thanks BRACT's Vishwakarma Institute of Technology, Pune, and Kaggle for the GPU sessions used for every timing.
+% TODO: add the guide's and the Head of Department's names where marked.
+The author is grateful to BRACT's Vishwakarma Institute of Technology, Pune, and its Director, Prof.~Dr.~Rajesh Jalnekar, for an environment that encourages independent research. Sincere thanks go to the Head and faculty of the Department of Artificial Intelligence and Data Science, and to the project guide, for their guidance, critical reviews of the methodology and encouragement throughout this work. The author thanks Kaggle for the free GPU sessions on which every timing in this paper was measured, and NVIDIA for the CUDA toolkit, cuBLAS, cuDNN, compute-sanitizer and the Nsight profilers that made the correctness and hardware-counter analysis possible. Finally, the author acknowledges the open-source communities behind PyTorch, Triton and Hugging Face Transformers, and the creators of the GPT-2 weights and the WikiText-2 corpus, whose openly released work enabled the end-to-end evaluation.
 
 \begin{thebibliography}{00}
-\footnotesize
+\footnotesize\setlength{\itemsep}{0pt}
 \bibitem{ivanov2021data} A. Ivanov, N. Dryden, T. Ben-Nun, S. Li, and T. Hoefler, ``Data movement is all you need: A case study on optimizing transformers,'' in \textit{Proc. MLSys}, 2021.
 \bibitem{hoefler2015scientific} T. Hoefler and R. Belli, ``Scientific benchmarking of parallel computing systems,'' in \textit{Proc. SC}, 2015.
 \bibitem{volkov2008benchmarking} V. Volkov and J. W. Demmel, ``Benchmarking GPUs to tune dense linear algebra,'' in \textit{Proc. SC}, 2008.
@@ -438,5 +478,35 @@ The author thanks BRACT's Vishwakarma Institute of Technology, Pune, and Kaggle 
 \bibitem{williams2009roofline} S. Williams, A. Waterman, and D. Patterson, ``Roofline: An insightful visual performance model for multicore architectures,'' \textit{Commun. ACM}, vol.~52, no.~4, pp. 65--76, 2009.
 \bibitem{merity2017pointer} S. Merity, C. Xiong, J. Bradbury, and R. Socher, ``Pointer sentinel mixture models,'' in \textit{Proc. ICLR}, 2017.
 \bibitem{radford2019language} A. Radford \textit{et al.}, ``Language models are unsupervised multitask learners,'' OpenAI Tech. Rep., 2019.
+\bibitem{vaswani2017attention} A. Vaswani \textit{et al.}, ``Attention is all you need,'' in \textit{Proc. NeurIPS}, 2017, pp. 5998--6008.
+\bibitem{devlin2019bert} J. Devlin, M.-W. Chang, K. Lee, and K. Toutanova, ``BERT: Pre-training of deep bidirectional transformers for language understanding,'' in \textit{Proc. NAACL-HLT}, 2019, pp. 4171--4186.
+\bibitem{touvron2023llama} H. Touvron \textit{et al.}, ``LLaMA: Open and efficient foundation language models,'' arXiv:2302.13971, 2023.
+\bibitem{pope2023efficiently} R. Pope \textit{et al.}, ``Efficiently scaling transformer inference,'' in \textit{Proc. MLSys}, 2023.
+\bibitem{kwon2023vllm} W. Kwon \textit{et al.}, ``Efficient memory management for large language model serving with PagedAttention,'' in \textit{Proc. ACM SOSP}, 2023.
+\bibitem{leiserson2020plenty} C. E. Leiserson \textit{et al.}, ``There's plenty of room at the top: What will drive computer performance after Moore's law?,'' \textit{Science}, vol.~368, no.~6495, 2020.
+\bibitem{goto2008anatomy} K. Goto and R. A. van de Geijn, ``Anatomy of high-performance matrix multiplication,'' \textit{ACM Trans. Math. Softw.}, vol.~34, no.~3, 2008.
+\bibitem{nath2010improved} R. Nath, S. Tomov, and J. Dongarra, ``An improved MAGMA GEMM for Fermi graphics processing units,'' \textit{Int. J. High Perform. Comput. Appl.}, vol.~24, no.~4, pp. 511--515, 2010.
+\bibitem{abdelfattah2016performance} A. Abdelfattah, A. Haidar, S. Tomov, and J. Dongarra, ``Performance, design, and autotuning of batched GEMM for GPUs,'' in \textit{Proc. ISC High Performance}, 2016, pp. 21--38.
+\bibitem{jia2018dissecting} Z. Jia, M. Maggioni, B. Staiger, and D. P. Scarpazza, ``Dissecting the NVIDIA Volta GPU architecture via microbenchmarking,'' arXiv:1804.06826, 2018.
+\bibitem{wong2010demystifying} H. Wong, M.-M. Papadopoulou, M. Sadooghi-Alvandi, and A. Moshovos, ``Demystifying GPU microarchitecture through microbenchmarking,'' in \textit{Proc. IEEE ISPASS}, 2010, pp. 235--246.
+\bibitem{yan2020demystifying} D. Yan, W. Wang, and X. Chu, ``Demystifying Tensor Cores to optimize half-precision matrix multiply,'' in \textit{Proc. IEEE IPDPS}, 2020, pp. 634--643.
+\bibitem{hong2009analytical} S. Hong and H. Kim, ``An analytical model for a GPU architecture with memory-level and thread-level parallelism awareness,'' in \textit{Proc. ISCA}, 2009, pp. 152--163.
+\bibitem{chan1983algorithms} T. F. Chan, G. H. Golub, and R. J. LeVeque, ``Algorithms for computing the sample variance: Analysis and recommendations,'' \textit{The American Statistician}, vol.~37, no.~3, pp. 242--247, 1983.
+\bibitem{higham2002accuracy} N. J. Higham, \textit{Accuracy and Stability of Numerical Algorithms}, 2nd ed. SIAM, 2002.
+\bibitem{dao2024flashattention2} T. Dao, ``FlashAttention-2: Faster attention with better parallelism and work partitioning,'' in \textit{Proc. ICLR}, 2024.
+\bibitem{micikevicius2018mixed} P. Micikevicius \textit{et al.}, ``Mixed precision training,'' in \textit{Proc. ICLR}, 2018.
+\bibitem{kalamkar2019study} D. Kalamkar \textit{et al.}, ``A study of BFLOAT16 for deep learning training,'' arXiv:1905.12322, 2019.
+\bibitem{shoeybi2019megatron} M. Shoeybi \textit{et al.}, ``Megatron-LM: Training multi-billion parameter language models using model parallelism,'' arXiv:1909.08053, 2019.
+\bibitem{aminabadi2022deepspeed} R. Y. Aminabadi \textit{et al.}, ``DeepSpeed-Inference: Enabling efficient inference of transformer models at unprecedented scale,'' in \textit{Proc. SC}, 2022.
+\bibitem{fang2021turbotransformers} J. Fang, Y. Yu, C. Zhao, and J. Zhou, ``TurboTransformers: An efficient GPU serving system for transformer models,'' in \textit{Proc. ACM PPoPP}, 2021, pp. 389--402.
+\bibitem{wang2021lightseq} X. Wang \textit{et al.}, ``LightSeq: A high performance inference library for transformers,'' in \textit{Proc. NAACL-HLT: Industry Papers}, 2021, pp. 113--120.
+\bibitem{zheng2020ansor} L. Zheng \textit{et al.}, ``Ansor: Generating high-performance tensor programs for deep learning,'' in \textit{Proc. OSDI}, 2020, pp. 863--879.
+\bibitem{ragankelley2013halide} J. Ragan-Kelley \textit{et al.}, ``Halide: A language and compiler for optimizing parallelism, locality, and recomputation in image processing pipelines,'' in \textit{Proc. ACM PLDI}, 2013, pp. 519--530.
+\bibitem{paszke2019pytorch} A. Paszke \textit{et al.}, ``PyTorch: An imperative style, high-performance deep learning library,'' in \textit{Proc. NeurIPS}, 2019.
+\bibitem{chetlur2014cudnn} S. Chetlur \textit{et al.}, ``cuDNN: Efficient primitives for deep learning,'' arXiv:1410.0759, 2014.
+\bibitem{wolf2020transformers} T. Wolf \textit{et al.}, ``Transformers: State-of-the-art natural language processing,'' in \textit{Proc. EMNLP: System Demonstrations}, 2020, pp. 38--45.
+\bibitem{nvidia2018turing} NVIDIA, ``NVIDIA Turing GPU architecture,'' Whitepaper WP-09183-001, 2018.
+\bibitem{nvidia2024cuda} NVIDIA, ``CUDA C++ Programming Guide,'' 2024. [Online]. Available: https://docs.nvidia.com/cuda/
+\bibitem{nvidia2024nsight} NVIDIA, ``Nsight Compute documentation,'' 2024. [Online]. Available: https://docs.nvidia.com/nsight-compute/
 \end{thebibliography}
 \end{document}
