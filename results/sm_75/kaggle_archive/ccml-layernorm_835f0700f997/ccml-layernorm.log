@@ -1,0 +1,313 @@
+[{"stream_name":"stdout","time":0.761381735,"data":"ccml remote build on Kaggle\n"}
+,{"stream_name":"stdout","time":0.761409465,"data":"python: 3.13.16\n"}
+,{"stream_name":"stderr","time":0.850411714,"data":"/kaggle/src/script.py:83: DeprecationWarning: Python 3.14 will, by default, filter extracted tar archives and reject files or modify their metadata. Use the filter argument to control this behavior.\n"}
+,{"stream_name":"stderr","time":0.850437461,"data":"  tar.extractall(SOURCE)\n"}
+,{"stream_name":"stdout","time":0.924163964,"data":"unpacked 166 files into /tmp/ccml-work/src\n"}
+,{"stream_name":"stdout","time":0.924587914,"data":"\n"}
+,{"stream_name":"stdout","time":0.925246493,"data":"========================================================================\n"}
+,{"stream_name":"stdout","time":0.925262753,"data":"CUDA toolkit\n"}
+,{"stream_name":"stdout","time":0.925268482,"data":"$ nvcc --version\n"}
+,{"stream_name":"stdout","time":0.925281955,"data":"========================================================================\n"}
+,{"stream_name":"stdout","time":0.966114789,"data":"nvcc: NVIDIA (R) Cuda compiler driver\n"}
+,{"stream_name":"stdout","time":0.966138334,"data":"Copyright (c) 2005-2025 NVIDIA Corporation\n"}
+,{"stream_name":"stdout","time":0.966144409,"data":"Built on Wed_Aug_20_01:58:59_PM_PDT_2025\n"}
+,{"stream_name":"stdout","time":0.966149708,"data":"Cuda compilation tools, release 13.0, V13.0.88\n"}
+,{"stream_name":"stdout","time":0.966219978,"data":"Build cuda_13.0.r13.0/compiler.36424714_0\n"}
+,{"stream_name":"stdout","time":1.033764816,"data":"\n"}
+,{"stream_name":"stdout","time":1.033785328,"data":"========================================================================\n"}
+,{"stream_name":"stdout","time":1.03380784,"data":"GPU and driver\n"}
+,{"stream_name":"stdout","time":1.033812157,"data":"$ nvidia-smi\n"}
+,{"stream_name":"stdout","time":1.033816171,"data":"========================================================================\n"}
+,{"stream_name":"stdout","time":1.452166847,"data":"Mon Nov 16 19:40:03 2026       \n"}
+,{"stream_name":"stdout","time":1.452193387,"data":"+-----------------------------------------------------------------------------------------+\n"}
+,{"stream_name":"stdout","time":1.452199271,"data":"| NVIDIA-SMI 580.178.04             Driver Version: 580.178.04     CUDA Version: 13.0     |\n"}
+,{"stream_name":"stdout","time":1.4522035739999999,"data":"+-----------------------------------------+------------------------+----------------------+\n"}
+,{"stream_name":"stdout","time":1.4522081390000001,"data":"| GPU  Name                 Persistence-M | Bus-Id          Disp.A | Volatile Uncorr. ECC |\n"}
+,{"stream_name":"stdout","time":1.452212248,"data":"| Fan  Temp   Perf          Pwr:Usage/Cap |           Memory-Usage | GPU-Util  Compute M. |\n"}
+,{"stream_name":"stdout","time":1.452216403,"data":"|                                         |                        |               MIG M. |\n"}
+,{"stream_name":"stdout","time":1.452221127,"data":"|=========================================+========================+======================|\n"}
+,{"stream_name":"stdout","time":1.45222508,"data":"|   0  Tesla T4                       Off |   00000000:00:04.0 Off |                    0 |\n"}
+,{"stream_name":"stdout","time":1.452229367,"data":"| N/A   55C    P8             11W /   70W |       0MiB /  15360MiB |      0%      Default |\n"}
+,{"stream_name":"stdout","time":1.452234317,"data":"|                                         |                        |                  N/A |\n"}
+,{"stream_name":"stdout","time":1.452238329,"data":"+-----------------------------------------+------------------------+----------------------+\n"}
+,{"stream_name":"stdout","time":1.45225668,"data":"|   1  Tesla T4                       Off |   00000000:00:05.0 Off |                    0 |\n"}
+,{"stream_name":"stdout","time":1.4522606169999999,"data":"| N/A   56C    P8             12W /   70W |       0MiB /  15360MiB |      0%      Default |\n"}
+,{"stream_name":"stdout","time":1.45226426,"data":"|                                         |                        |                  N/A |\n"}
+,{"stream_name":"stdout","time":1.452267568,"data":"+-----------------------------------------+------------------------+----------------------+\n"}
+,{"stream_name":"stdout","time":1.452271308,"data":"\n"}
+,{"stream_name":"stdout","time":1.452274343,"data":"+-----------------------------------------------------------------------------------------+\n"}
+,{"stream_name":"stdout","time":1.452277789,"data":"| Processes:                                                                              |\n"}
+,{"stream_name":"stdout","time":1.452281317,"data":"|  GPU   GI   CI              PID   Type   Process name                        GPU Memory |\n"}
+,{"stream_name":"stdout","time":1.4522849,"data":"|        ID   ID                                                               Usage      |\n"}
+,{"stream_name":"stdout","time":1.4522885429999999,"data":"|=========================================================================================|\n"}
+,{"stream_name":"stdout","time":1.452292144,"data":"|  No running processes found                                                             |\n"}
+,{"stream_name":"stdout","time":1.452296886,"data":"+-----------------------------------------------------------------------------------------+\n"}
+,{"stream_name":"stdout","time":1.452300357,"data":"\n"}
+,{"stream_name":"stdout","time":1.452303289,"data":"Detected Tesla T4, building for sm_75\n"}
+,{"stream_name":"stdout","time":1.832451722,"data":"cmake: cmake version 3.31.10\n"}
+,{"stream_name":"stdout","time":1.832656381,"data":"generator: Ninja\n"}
+,{"stream_name":"stdout","time":1.841303526,"data":"cuDNN from the PyTorch wheel: /usr/local/lib/python3.13/dist-packages/nvidia/cudnn\n"}
+,{"stream_name":"stdout","time":1.84132112,"data":"\n"}
+,{"stream_name":"stdout","time":1.841325493,"data":"========================================================================\n"}
+,{"stream_name":"stdout","time":1.8413298390000001,"data":"Configure\n"}
+,{"stream_name":"stdout","time":1.841333885,"data":"$ cmake -S /tmp/ccml-work/src -B /tmp/ccml-work/build -G Ninja -DCMAKE_BUILD_TYPE=Release -DCCML_CUDA_ARCHITECTURES=75 -DCCML_WARNINGS_AS_ERRORS=ON -DCUDNN_ROOT=/usr/local/lib/python3.13/dist-packages/nvidia/cudnn\n"}
+,{"stream_name":"stdout","time":1.84134121,"data":"========================================================================\n"}
+,{"stream_name":"stdout","time":6.98741058,"data":"-- The CXX compiler identification is GNU 13.3.0\n"}
+,{"stream_name":"stdout","time":6.987436487,"data":"-- The CUDA compiler identification is NVIDIA 13.0.88 with host compiler GNU 13.3.0\n"}
+,{"stream_name":"stdout","time":6.987442106,"data":"-- Detecting CXX compiler ABI info\n"}
+,{"stream_name":"stdout","time":6.987446175,"data":"-- Detecting CXX compiler ABI info - done\n"}
+,{"stream_name":"stdout","time":6.98745032,"data":"-- Check for working CXX compiler: /usr/bin/c++ - skipped\n"}
+,{"stream_name":"stdout","time":6.987455064,"data":"-- Detecting CXX compile features\n"}
+,{"stream_name":"stdout","time":6.987459116,"data":"-- Detecting CXX compile features - done\n"}
+,{"stream_name":"stdout","time":6.987462749,"data":"-- Detecting CUDA compiler ABI info\n"}
+,{"stream_name":"stdout","time":6.987466838,"data":"-- Detecting CUDA compiler ABI info - done\n"}
+,{"stream_name":"stdout","time":6.987479306,"data":"-- Check for working CUDA compiler: /usr/local/cuda/bin/nvcc - skipped\n"}
+,{"stream_name":"stdout","time":6.987483952,"data":"-- Detecting CUDA compile features\n"}
+,{"stream_name":"stdout","time":6.987487589,"data":"-- Detecting CUDA compile features - done\n"}
+,{"stream_name":"stdout","time":6.987491218,"data":"-- Found CUDAToolkit: /usr/local/cuda/targets/x86_64-linux/include;/usr/local/cuda/targets/x86_64-linux/include/cccl (found version \"13.0.88\")\n"}
+,{"stream_name":"stdout","time":6.987495786,"data":"-- Performing Test CMAKE_HAVE_LIBC_PTHREAD\n"}
+,{"stream_name":"stdout","time":6.987500214,"data":"-- Performing Test CMAKE_HAVE_LIBC_PTHREAD - Success\n"}
+,{"stream_name":"stdout","time":6.987503737,"data":"-- Found Threads: TRUE\n"}
+,{"stream_name":"stdout","time":6.987507473,"data":"-- ccml bench: NVML telemetry enabled (/usr/local/nvidia/lib64/libnvidia-ml.so)\n"}
+,{"stream_name":"stdout","time":6.987511226,"data":"-- ccml bench: cuDNN baseline enabled (/usr/lib/x86_64-linux-gnu/libcudnn.so)\n"}
+,{"stream_name":"stdout","time":6.987515288,"data":"-- Configuring done (4.9s)\n"}
+,{"stream_name":"stdout","time":6.9875192,"data":"-- Generating done (0.1s)\n"}
+,{"stream_name":"stdout","time":6.9875229789999995,"data":"-- Build files have been written to: /tmp/ccml-work/build\n"}
+,{"stream_name":"stdout","time":6.98752717,"data":"\n"}
+,{"stream_name":"stdout","time":6.987530735,"data":"========================================================================\n"}
+,{"stream_name":"stdout","time":6.987534913,"data":"Build\n"}
+,{"stream_name":"stdout","time":6.987538849,"data":"$ cmake --build /tmp/ccml-work/build --parallel\n"}
+,{"stream_name":"stdout","time":6.987542888,"data":"========================================================================\n"}
+,{"stream_name":"stdout","time":21.001660348,"data":"[1/56] Building CXX object src/CMakeFiles/ccml.dir/common/status.cpp.o\n"}
+,{"stream_name":"stdout","time":21.001686011,"data":"[2/56] Building CXX object src/CMakeFiles/ccml.dir/common/device.cpp.o\n"}
+,{"stream_name":"stdout","time":21.001691447,"data":"[3/56] Building CXX object src/CMakeFiles/ccml.dir/common/memory.cpp.o\n"}
+,{"stream_name":"stdout","time":21.001695323,"data":"[4/56] Building CXX object support/CMakeFiles/ccml_support.dir/random.cpp.o\n"}
+,{"stream_name":"stdout","time":21.00169898,"data":"[5/56] Building CXX object support/CMakeFiles/ccml_support.dir/reference.cpp.o\n"}
+,{"stream_name":"stdout","time":21.00170282,"data":"[6/56] Building CXX object support/CMakeFiles/ccml_support.dir/compare.cpp.o\n"}
+,{"stream_name":"stdout","time":21.001706612,"data":"[7/56] Building CXX object tests/CMakeFiles/ccml_test_support.dir/support/harness.cpp.o\n"}
+,{"stream_name":"stdout","time":21.001710219,"data":"[8/56] Building CXX object bench/CMakeFiles/ccml_bench_support.dir/support/stats.cpp.o\n"}
+,{"stream_name":"stdout","time":21.001713797,"data":"[9/56] Building CXX object bench/CMakeFiles/ccml_bench_support.dir/support/metrics.cpp.o\n"}
+,{"stream_name":"stdout","time":21.001717561,"data":"[10/56] Building CUDA object src/CMakeFiles/ccml.dir/layernorm/layernorm.cu.o\n"}
+,{"stream_name":"stdout","time":21.001727,"data":"[11/56] Building CUDA object src/CMakeFiles/ccml.dir/matmul/matmul.cu.o\n"}
+,{"stream_name":"stdout","time":21.001729735,"data":"[12/56] Building CUDA object src/CMakeFiles/ccml.dir/softmax/softmax.cu.o\n"}
+,{"stream_name":"stdout","time":21.001732317,"data":"[13/56] Linking CXX shared library lib/libccml.so.0.1.0\n"}
+,{"stream_name":"stdout","time":21.001734787,"data":"[14/56] Creating library symlink lib/libccml.so.0 lib/libccml.so\n"}
+,{"stream_name":"stdout","time":21.001758706,"data":"[15/56] Linking CXX static library lib/libccml_support.a\n"}
+,{"stream_name":"stdout","time":21.001763557,"data":"[16/56] Building CXX object bench/CMakeFiles/ccml_bench_support.dir/support/telemetry.cpp.o\n"}
+,{"stream_name":"stdout","time":21.001767611,"data":"[17/56] Building CXX object bench/CMakeFiles/ccml_bench_support.dir/support/shapes.cpp.o\n"}
+,{"stream_name":"stdout","time":21.001771509,"data":"[18/56] Building CXX object bench/CMakeFiles/ccml_bench_baselines.dir/baselines/cudnn_softmax.cpp.o\n"}
+,{"stream_name":"stdout","time":21.001775992,"data":"[19/56] Building CXX object examples/CMakeFiles/ccml_device_query.dir/device_query.cpp.o\n"}
+,{"stream_name":"stdout","time":21.001780077,"data":"[20/56] Building CXX object bench/CMakeFiles/ccml_bench_support.dir/support/timer.cpp.o\n"}
+,{"stream_name":"stdout","time":21.001783935,"data":"[21/56] Linking CXX static library lib/libccml_test_support.a\n"}
+,{"stream_name":"stdout","time":21.001787494,"data":"[22/56] Building CXX object bench/CMakeFiles/ccml_bench_support.dir/support/report.cpp.o\n"}
+,{"stream_name":"stdout","time":21.001791062,"data":"[23/56] Building CXX object bench/CMakeFiles/ccml_bench_baselines.dir/baselines/cublas.cpp.o\n"}
+,{"stream_name":"stdout","time":21.001794732,"data":"[24/56] Building CXX object examples/CMakeFiles/ccml_usage.dir/usage.cpp.o\n"}
+,{"stream_name":"stdout","time":21.001798305,"data":"[25/56] Building CXX object tests/CMakeFiles/ccml_test_infrastructure.dir/support/test_main.cpp.o\n"}
+,{"stream_name":"stdout","time":21.001803287,"data":"[26/56] Building CXX object bench/CMakeFiles/ccml_bench_support.dir/support/driver.cpp.o\n"}
+,{"stream_name":"stdout","time":21.001806869,"data":"[27/56] Building CUDA object bench/CMakeFiles/ccml_bench_support.dir/support/spin.cu.o\n"}
+,{"stream_name":"stdout","time":21.001810408,"data":"[28/56] Building CXX object tests/CMakeFiles/ccml_test_harness.dir/support/test_main.cpp.o\n"}
+,{"stream_name":"stdout","time":21.001814005,"data":"[29/56] Building CXX object tests/CMakeFiles/ccml_test_matmul.dir/support/test_main.cpp.o\n"}
+,{"stream_name":"stdout","time":21.001817583,"data":"[30/56] Building CXX object tests/CMakeFiles/ccml_test_layernorm.dir/support/test_main.cpp.o\n"}
+,{"stream_name":"stdout","time":21.001821213,"data":"[31/56] Building CXX object tests/CMakeFiles/ccml_test_softmax.dir/support/test_main.cpp.o\n"}
+,{"stream_name":"stdout","time":21.00182655,"data":"[32/56] Building CXX object tests/CMakeFiles/ccml_test_matmul.dir/test_matmul.cpp.o\n"}
+,{"stream_name":"stdout","time":21.001833624,"data":"[33/56] Building CXX object tests/CMakeFiles/ccml_test_harness.dir/test_harness.cpp.o\n"}
+,{"stream_name":"stdout","time":21.001836142,"data":"[34/56] Linking CXX static library lib/libccml_bench_support.a\n"}
+,{"stream_name":"stdout","time":21.001838569,"data":"[35/56] Linking CXX static library lib/libccml_bench_baselines.a\n"}
+,{"stream_name":"stdout","time":21.001841141,"data":"[36/56] Building CXX object tests/CMakeFiles/ccml_test_layernorm.dir/test_layernorm.cpp.o\n"}
+,{"stream_name":"stdout","time":21.001856598,"data":"[37/56] Building CXX object tests/CMakeFiles/ccml_test_bench_stats.dir/support/test_main.cpp.o\n"}
+,{"stream_name":"stdout","time":21.001861249,"data":"[38/56] Building CXX object tests/CMakeFiles/ccml_test_softmax.dir/test_softmax.cpp.o\n"}
+,{"stream_name":"stdout","time":21.001865335,"data":"[39/56] Building CXX object tests/CMakeFiles/ccml_test_bench_stats.dir/test_bench_stats.cpp.o\n"}
+,{"stream_name":"stdout","time":21.001869187,"data":"[40/56] Linking CXX executable bin/ccml_device_query\n"}
+,{"stream_name":"stdout","time":21.001877403,"data":"[41/56] Linking CXX executable bin/ccml_usage\n"}
+,{"stream_name":"stdout","time":21.001880975,"data":"[42/56] Linking CXX executable bin/ccml_test_harness\n"}
+,{"stream_name":"stdout","time":21.001884905,"data":"[43/56] Building CXX object bench/CMakeFiles/ccml_bench_layernorm.dir/bench_layernorm.cpp.o\n"}
+,{"stream_name":"stdout","time":21.001902901,"data":"[44/56] Linking CXX executable bin/ccml_test_matmul\n"}
+,{"stream_name":"stdout","time":21.001906823,"data":"[45/56] Building CXX object bench/CMakeFiles/ccml_bench_matmul.dir/bench_matmul.cpp.o\n"}
+,{"stream_name":"stdout","time":21.001910471,"data":"[46/56] Linking CXX executable bin/ccml_test_layernorm\n"}
+,{"stream_name":"stdout","time":21.001914041,"data":"[47/56] Linking CXX executable bin/ccml_test_softmax\n"}
+,{"stream_name":"stdout","time":21.001917526,"data":"[48/56] Linking CXX executable bin/ccml_test_bench_stats\n"}
+,{"stream_name":"stdout","time":21.001921041,"data":"[49/56] Building CXX object bench/CMakeFiles/ccml_bench_softmax.dir/bench_softmax.cpp.o\n"}
+,{"stream_name":"stdout","time":21.001924615,"data":"[50/56] Linking CXX executable bin/ccml_bench_layernorm\n"}
+,{"stream_name":"stdout","time":21.001928164,"data":"[51/56] Linking CXX executable bin/ccml_bench_matmul\n"}
+,{"stream_name":"stdout","time":21.001931743,"data":"[52/56] Linking CXX executable bin/ccml_bench_softmax\n"}
+,{"stream_name":"stdout","time":21.001935327,"data":"[53/56] Building CUDA object tests/CMakeFiles/ccml_test_infrastructure.dir/test_infrastructure.cu.o\n"}
+,{"stream_name":"stdout","time":21.001939664,"data":"[54/56] Linking CXX executable bin/ccml_test_infrastructure\n"}
+,{"stream_name":"stdout","time":21.001944337,"data":"[55/56] Building CUDA object bench/CMakeFiles/ccml_bench_peaks.dir/bench_peaks.cu.o\n"}
+,{"stream_name":"stdout","time":21.001949256,"data":"[56/56] Linking CXX executable bin/ccml_bench_peaks\n"}
+,{"stream_name":"stdout","time":21.001953365,"data":"\n"}
+,{"stream_name":"stdout","time":21.001957642,"data":"========================================================================\n"}
+,{"stream_name":"stdout","time":21.001961499,"data":"Install rules\n"}
+,{"stream_name":"stdout","time":21.001964889,"data":"$ cmake --install /tmp/ccml-work/build --prefix /tmp/ccml-work/install\n"}
+,{"stream_name":"stdout","time":21.001968481,"data":"========================================================================\n"}
+,{"stream_name":"stdout","time":21.22940904,"data":"-- Install configuration: \"Release\"\n"}
+,{"stream_name":"stdout","time":21.229447591,"data":"-- Installing: /tmp/ccml-work/install/lib/libccml.so.0.1.0\n"}
+,{"stream_name":"stdout","time":21.22945278,"data":"-- Installing: /tmp/ccml-work/install/lib/libccml.so.0\n"}
+,{"stream_name":"stdout","time":21.22945674,"data":"-- Set non-toolchain portion of runtime path of \"/tmp/ccml-work/install/lib/libccml.so.0.1.0\" to \"\"\n"}
+,{"stream_name":"stdout","time":21.229460441,"data":"-- Installing: /tmp/ccml-work/install/lib/libccml.so\n"}
+,{"stream_name":"stdout","time":21.229463839,"data":"-- Installing: /tmp/ccml-work/install/include\n"}
+,{"stream_name":"stdout","time":21.229467105,"data":"-- Installing: /tmp/ccml-work/install/include/ccml\n"}
+,{"stream_name":"stdout","time":21.229470428,"data":"-- Installing: /tmp/ccml-work/install/include/ccml/ccml.h\n"}
+,{"stream_name":"stdout","time":21.229475419,"data":"-- Installing: /tmp/ccml-work/install/include/ccml/layernorm.h\n"}
+,{"stream_name":"stdout","time":21.229482061,"data":"-- Installing: /tmp/ccml-work/install/include/ccml/softmax.h\n"}
+,{"stream_name":"stdout","time":21.229484442,"data":"-- Installing: /tmp/ccml-work/install/include/ccml/export.h\n"}
+,{"stream_name":"stdout","time":21.229494099,"data":"-- Installing: /tmp/ccml-work/install/include/ccml/device.h\n"}
+,{"stream_name":"stdout","time":21.229496471,"data":"-- Installing: /tmp/ccml-work/install/include/ccml/memory.h\n"}
+,{"stream_name":"stdout","time":21.229498729,"data":"-- Installing: /tmp/ccml-work/install/include/ccml/matmul.h\n"}
+,{"stream_name":"stdout","time":21.229500933,"data":"-- Installing: /tmp/ccml-work/install/include/ccml/types.h\n"}
+,{"stream_name":"stdout","time":21.229503142,"data":"-- Installing: /tmp/ccml-work/install/include/ccml/status.h\n"}
+,{"stream_name":"stdout","time":21.229505427,"data":"-- Installing: /tmp/ccml-work/install/include/ccml/version.h\n"}
+,{"stream_name":"stdout","time":21.229507693,"data":"-- Installing: /tmp/ccml-work/install/lib/cmake/ccml/ccml-targets.cmake\n"}
+,{"stream_name":"stdout","time":21.229510001,"data":"-- Installing: /tmp/ccml-work/install/lib/cmake/ccml/ccml-targets-release.cmake\n"}
+,{"stream_name":"stdout","time":21.229512314,"data":"-- Installing: /tmp/ccml-work/install/lib/cmake/ccml/ccml-config.cmake\n"}
+,{"stream_name":"stdout","time":21.229514656,"data":"-- Installing: /tmp/ccml-work/install/lib/cmake/ccml/ccml-config-version.cmake\n"}
+,{"stream_name":"stdout","time":21.229516926,"data":"\n"}
+,{"stream_name":"stdout","time":21.229519059,"data":"========================================================================\n"}
+,{"stream_name":"stdout","time":21.229521336,"data":"Device properties\n"}
+,{"stream_name":"stdout","time":21.229523614,"data":"$ /tmp/ccml-work/build/bin/ccml_device_query\n"}
+,{"stream_name":"stdout","time":21.229528148,"data":"========================================================================\n"}
+,{"stream_name":"stdout","time":21.547156726,"data":"ccml 0.1.0\n"}
+,{"stream_name":"stdout","time":21.547185763999998,"data":"\n"}
+,{"stream_name":"stdout","time":21.547190739,"data":"device 0: Tesla T4\n"}
+,{"stream_name":"stdout","time":21.547194642,"data":"  compute capability      : 7.5 (build with sm_75)\n"}
+,{"stream_name":"stdout","time":21.547198129,"data":"  multiprocessors         : 40\n"}
+,{"stream_name":"stdout","time":21.547201488,"data":"  max threads / block     : 1024\n"}
+,{"stream_name":"stdout","time":21.547205096,"data":"  max threads / SM        : 1024\n"}
+,{"stream_name":"stdout","time":21.547208317,"data":"  warp size               : 32\n"}
+,{"stream_name":"stdout","time":21.547211506,"data":"  shared memory / block   : 49152 bytes\n"}
+,{"stream_name":"stdout","time":21.547214823,"data":"  shared memory / SM      : 65536 bytes\n"}
+,{"stream_name":"stdout","time":21.547218004,"data":"  registers / block       : 65536\n"}
+,{"stream_name":"stdout","time":21.547221215,"data":"  global memory           : 14.56 GiB\n"}
+,{"stream_name":"stdout","time":21.547224446,"data":"  L2 cache                : 4096 KiB\n"}
+,{"stream_name":"stdout","time":21.547227736,"data":"  memory bus width        : 256 bits\n"}
+,{"stream_name":"stdout","time":21.547230853,"data":"  memory clock            : 5001000 kHz\n"}
+,{"stream_name":"stdout","time":21.54723412,"data":"  SM clock                : 1590000 kHz\n"}
+,{"stream_name":"stdout","time":21.547237419,"data":"  theoretical peak BW     : 320.1 GB/s (ceiling, not achieved)\n"}
+,{"stream_name":"stdout","time":21.547242654,"data":"\n"}
+,{"stream_name":"stdout","time":21.547248016,"data":"device 1: Tesla T4\n"}
+,{"stream_name":"stdout","time":21.547254758,"data":"  compute capability      : 7.5 (build with sm_75)\n"}
+,{"stream_name":"stdout","time":21.547271423,"data":"  multiprocessors         : 40\n"}
+,{"stream_name":"stdout","time":21.547290889,"data":"  max threads / block     : 1024\n"}
+,{"stream_name":"stdout","time":21.54729474,"data":"  max threads / SM        : 1024\n"}
+,{"stream_name":"stdout","time":21.547298049,"data":"  warp size               : 32\n"}
+,{"stream_name":"stdout","time":21.54730127,"data":"  shared memory / block   : 49152 bytes\n"}
+,{"stream_name":"stdout","time":21.547304564,"data":"  shared memory / SM      : 65536 bytes\n"}
+,{"stream_name":"stdout","time":21.547307765,"data":"  registers / block       : 65536\n"}
+,{"stream_name":"stdout","time":21.547310991,"data":"  global memory           : 14.56 GiB\n"}
+,{"stream_name":"stdout","time":21.547314579000002,"data":"  L2 cache                : 4096 KiB\n"}
+,{"stream_name":"stdout","time":21.547317819,"data":"  memory bus width        : 256 bits\n"}
+,{"stream_name":"stdout","time":21.547321039,"data":"  memory clock            : 5001000 kHz\n"}
+,{"stream_name":"stdout","time":21.547324348,"data":"  SM clock                : 1590000 kHz\n"}
+,{"stream_name":"stdout","time":21.547327509,"data":"  theoretical peak BW     : 320.1 GB/s (ceiling, not achieved)\n"}
+,{"stream_name":"stdout","time":21.547330916,"data":"\n"}
+,{"stream_name":"stdout","time":21.547334063,"data":"========================================================================\n"}
+,{"stream_name":"stdout","time":21.547337459,"data":"Usage example\n"}
+,{"stream_name":"stdout","time":21.547340641,"data":"$ /tmp/ccml-work/build/bin/ccml_usage\n"}
+,{"stream_name":"stdout","time":21.547344079,"data":"========================================================================\n"}
+,{"stream_name":"stdout","time":22.13848269,"data":"ccml 0.1.0\n"}
+,{"stream_name":"stdout","time":22.138511849,"data":"\n"}
+,{"stream_name":"stdout","time":22.138516693,"data":"  input        0.0000   1.0000   2.0000   3.0000   4.0000   5.0000   6.0000   7.0000\n"}
+,{"stream_name":"stdout","time":22.138520723,"data":"  softmax      0.0006   0.0016   0.0043   0.0116   0.0315   0.0856   0.2326   0.6323\n"}
+,{"stream_name":"stdout","time":22.138524399,"data":"             row sums to 1.000000\n"}
+,{"stream_name":"stdout","time":22.138528022,"data":"  layernorm   -1.5275  -1.0911  -0.6547  -0.2182   0.2182   0.6547   1.0911   1.5275\n"}
+,{"stream_name":"stdout","time":22.138531689,"data":"\n"}
+,{"stream_name":"stdout","time":22.138535055,"data":"  matmul:\n"}
+,{"stream_name":"stdout","time":22.13853909,"data":"  ccml_matmul_f32\n"}
+,{"stream_name":"stdout","time":22.138748167,"data":"\n"}
+,{"stream_name":"stdout","time":22.138756077,"data":"========================================================================\n"}
+,{"stream_name":"stdout","time":22.138760031,"data":"GPU job (scripts/kaggle_job.sh layernorm all)\n"}
+,{"stream_name":"stdout","time":22.138763703,"data":"$ bash /tmp/ccml-work/src/scripts/kaggle_job.sh /tmp/ccml-work/src /tmp/ccml-work/build /kaggle/working/out layernorm all\n"}
+,{"stream_name":"stdout","time":22.138767551,"data":"========================================================================\n"}
+,{"stream_name":"stdout","time":309.256932639,"data":"\n"}
+,{"stream_name":"stdout","time":309.256971414,"data":"######## [layernorm] environment  (19:40:24)\n"}
+,{"stream_name":"stdout","time":309.256975872,"data":"setup_env exit 0\n"}
+,{"stream_name":"stdout","time":309.25697917,"data":"\n"}
+,{"stream_name":"stdout","time":309.256982274,"data":"== tools\n"}
+,{"stream_name":"stdout","time":309.256985319,"data":"nvidia-smi: /opt/bin/nvidia-smi\n"}
+,{"stream_name":"stdout","time":309.256988438,"data":"nvcc: /usr/local/cuda/bin/nvcc\n"}
+,{"stream_name":"stdout","time":309.257000601,"data":"ncu: /usr/local/cuda/bin/ncu\n"}
+,{"stream_name":"stdout","time":309.257003346,"data":"nsys: /usr/local/bin/nsys\n"}
+,{"stream_name":"stdout","time":309.257005764,"data":"compute-sanitizer: /usr/local/cuda/bin/compute-sanitizer\n"}
+,{"stream_name":"stdout","time":309.257008312,"data":"cmake: /usr/local/bin/cmake\n"}
+,{"stream_name":"stdout","time":309.25701077,"data":"ninja: /usr/local/bin/ninja\n"}
+,{"stream_name":"stdout","time":309.257013146,"data":"python: /usr/bin/python3\n"}
+,{"stream_name":"stdout","time":309.257015473,"data":"\n"}
+,{"stream_name":"stdout","time":309.257020406,"data":"== nvidia-smi\n"}
+,{"stream_name":"stdout","time":309.257022931,"data":"name, compute_cap, driver_version, memory.total [MiB], clocks.max.sm [MHz], clocks.max.memory [MHz], power.limit [W]\n"}
+,{"stream_name":"stdout","time":309.257025606,"data":"Tesla T4, 7.5, 580.178.04, 15360 MiB, 1590 MHz, 5001 MHz, 70.00 W\n"}
+,{"stream_name":"stdout","time":309.257028046,"data":"Tesla T4, 7.5, 580.178.04, 15360 MiB, 1590 MHz, 5001 MHz, 70.00 W\n"}
+,{"stream_name":"stdout","time":309.257030546,"data":"\n"}
+,{"stream_name":"stdout","time":309.257032899,"data":"== nvcc\n"}
+,{"stream_name":"stdout","time":309.257035272,"data":"Cuda compilation tools, release 13.0, V13.0.88\n"}
+,{"stream_name":"stdout","time":309.257037691,"data":"Build cuda_13.0.r13.0/compiler.36424714_0\n"}
+,{"stream_name":"stdout","time":309.257040082,"data":"\n"}
+,{"stream_name":"stdout","time":309.25704233,"data":"== ncu\n"}
+,{"stream_name":"stdout","time":309.257044669,"data":"Version 2025.3.1.0 (build 36398880) (public-release)\n"}
+,{"stream_name":"stdout","time":309.257047112,"data":"\n"}
+,{"stream_name":"stdout","time":309.257049378,"data":"== nsys\n"}
+,{"stream_name":"stdout","time":309.257051786,"data":"NVIDIA Nsight Systems version 2025.3.1.0\n"}
+,{"stream_name":"stdout","time":309.257054316,"data":"\n"}
+,{"stream_name":"stdout","time":309.257056654,"data":"== compute-sanitizer\n"}
+,{"stream_name":"stdout","time":309.257059042,"data":"Version 2025.3.1.0 (build 36400806) (public-release)\n"}
+,{"stream_name":"stdout","time":309.257061526,"data":"\n"}
+,{"stream_name":"stdout","time":309.257063798,"data":"== cmake\n"}
+,{"stream_name":"stdout","time":309.257066118,"data":"cmake version 3.31.10\n"}
+,{"stream_name":"stdout","time":309.257068529,"data":"\n"}
+,{"stream_name":"stdout","time":309.257070898,"data":"== venv (/tmp/ccml-venv from /usr/bin/python3, system site packages: reuses the CUDA PyTorch)\n"}
+,{"stream_name":"stdout","time":309.257073421,"data":"venv unusable here; using /usr/bin/python3 directly\n"}
+,{"stream_name":"stdout","time":309.257075882,"data":"python in use: /usr/bin/python3\n"}
+,{"stream_name":"stdout","time":309.257078294,"data":"torch 2.11.0+cu130 cuda 13.0 available True Tesla T4\n"}
+,{"stream_name":"stdout","time":309.257080746,"data":"triton 3.6.0\n"}
+,{"stream_name":"stdout","time":309.257083094,"data":"numpy 2.1.3\n"}
+,{"stream_name":"stdout","time":309.257085431,"data":"pandas 2.3.3\n"}
+,{"stream_name":"stdout","time":309.257087831,"data":"matplotlib 3.10.0\n"}
+,{"stream_name":"stdout","time":309.257090188,"data":"pytest 8.4.2\n"}
+,{"stream_name":"stdout","time":309.257092521,"data":"pynvml ok\n"}
+,{"stream_name":"stdout","time":309.257095025,"data":"python for this job: /usr/bin/python3\n"}
+,{"stream_name":"stdout","time":309.25709744,"data":"\n"}
+,{"stream_name":"stdout","time":309.257099734,"data":"######## [layernorm] device peaks (this session's GPU)  (19:40:38)\n"}
+,{"stream_name":"stdout","time":309.257105103,"data":"{\n"}
+,{"stream_name":"stdout","time":309.257107534,"data":"  \"gpu\": \"Tesla T4\",\n"}
+,{"stream_name":"stdout","time":309.257110098,"data":"  \"cc\": \"7.5\",\n"}
+,{"stream_name":"stdout","time":309.257112552,"data":"  \"fp32_tflops_theory\": 8.1408,\n"}
+,{"stream_name":"stdout","time":309.257115064,"data":"  \"fp32_tflops_measured\": 7.7274,\n"}
+,{"stream_name":"stdout","time":309.257117525,"data":"  \"bandwidth_gbps_theory\": 320.06,\n"}
+,{"stream_name":"stdout","time":309.257119953,"data":"  \"bandwidth_gbps_measured\": 227.59,\n"}
+,{"stream_name":"stdout","time":309.257122376,"data":"  \"sm_clock_mhz_during_fma\": 1530,\n"}
+,{"stream_name":"stdout","time":309.257124794,"data":"  \"sm_clock_mhz_during_copy\": 1590,\n"}
+,{"stream_name":"stdout","time":309.257127219,"data":"  \"max_sm_clock_mhz\": 1590,\n"}
+,{"stream_name":"stdout","time":309.257129636,"data":"  \"clock_reasons_during_fma\": \"0x4\",\n"}
+,{"stream_name":"stdout","time":309.257132116,"data":"  \"copy_bytes\": 536870912,\n"}
+,{"stream_name":"stdout","time":309.25713462,"data":"  \"method\": \"1500 ms GPU-time warmup, then median of event-timed runs; fma: 8 chains x 4096 iters; copy: float4 grid-stride, read+write\"\n"}
+,{"stream_name":"stdout","time":309.257137392,"data":"}\n"}
+,{"stream_name":"stdout","time":309.257139696,"data":"\n"}
+,{"stream_name":"stdout","time":309.257141964,"data":"######## [layernorm] C++ bench: layernorm  (19:40:42)\n"}
+,{"stream_name":"stdout","time":309.257144409,"data":"exit 0\n"}
+,{"stream_name":"stdout","time":309.257146747,"data":"done layernorm odd.c3079.rows4096\n"}
+,{"stream_name":"stdout","time":309.257149159,"data":"done layernorm odd.c4097.rows128\n"}
+,{"stream_name":"stdout","time":309.257151563,"data":"done layernorm odd.c4097.rows4096\n"}
+,{"stream_name":"stdout","time":309.257153954,"data":"\n"}
+,{"stream_name":"stdout","time":309.257157392,"data":"######## [layernorm] Python baselines: layernorm (eager compile triton, compile mode max-autotune)  (19:41:03)\n"}
+,{"stream_name":"stdout","time":309.25716001,"data":"exit 0\n"}
+,{"stream_name":"stdout","time":309.257162335,"data":"done layernorm odd.c3079.rows128 (13.6s)\n"}
+,{"stream_name":"stdout","time":309.257164744,"data":"done layernorm odd.c3079.rows4096 (19.2s)\n"}
+,{"stream_name":"stdout","time":309.257167127,"data":"done layernorm odd.c4097.rows128 (12.3s)\n"}
+,{"stream_name":"stdout","time":309.257169518,"data":"done layernorm odd.c4097.rows4096 (16.7s)\n"}
+,{"stream_name":"stdout","time":309.257171906,"data":"wrote /kaggle/working/out/results/sm_75/torch_layernorm.csv\n"}
+,{"stream_name":"stdout","time":309.257174362,"data":"\n"}
+,{"stream_name":"stdout","time":309.257176628,"data":"######## [layernorm] done  (19:45:11)\n"}
+,{"stream_name":"stdout","time":309.25717904,"data":"total 88\n"}
+,{"stream_name":"stdout","time":309.257181353,"data":"drwxr-xr-x 2 root root  4096 Nov 16 19:41 .\n"}
+,{"stream_name":"stdout","time":309.257183744,"data":"drwxr-xr-x 3 root root  4096 Nov 16 19:40 ..\n"}
+,{"stream_name":"stdout","time":309.257186147,"data":"-rw-r--r-- 1 root root  1157 Nov 16 19:40 env_layernorm.txt\n"}
+,{"stream_name":"stdout","time":309.257188578,"data":"-rw-r--r-- 1 root root 24564 Nov 16 19:41 layernorm.csv\n"}
+,{"stream_name":"stdout","time":309.257191085,"data":"-rw-r--r-- 1 root root   478 Nov 16 19:40 peaks_layernorm.json\n"}
+,{"stream_name":"stdout","time":309.257193566,"data":"-rw-r--r-- 1 root root 45769 Nov 16 19:45 torch_layernorm.csv\n"}
+,{"stream_name":"stdout","time":309.257196012,"data":"\n"}
+,{"stream_name":"stdout","time":309.257198365,"data":"done. Full log written to /kaggle/working/ccml_build_log.txt\n"}
+,{"stream_name":"stderr","time":311.347579896,"data":"/usr/local/lib/python3.13/dist-packages/mistune.py:435: SyntaxWarning: invalid escape sequence '\\|'\n"}
+,{"stream_name":"stderr","time":311.347615205,"data":"  cells[i][c] = re.sub('\\\\\\\\\\|', '|', cell)\n"}
+,{"stream_name":"stderr","time":311.60194524,"data":"/usr/local/lib/python3.13/dist-packages/nbconvert/filters/filter_links.py:36: SyntaxWarning: invalid escape sequence '\\_'\n"}
+,{"stream_name":"stderr","time":311.601972334,"data":"  text = re.sub(r'_', '\\_', text) # Escape underscores in display text\n"}
+,{"stream_name":"stderr","time":312.399473081,"data":"[NbConvertApp] Converting notebook __script__.ipynb to html\n"}
+,{"stream_name":"stderr","time":313.396381897,"data":"[NbConvertApp] Writing 664789 bytes to __results__.html\n"}
+]

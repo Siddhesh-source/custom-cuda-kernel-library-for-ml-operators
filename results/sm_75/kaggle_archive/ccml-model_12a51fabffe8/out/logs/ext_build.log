@@ -1,0 +1,11 @@
+Processing /tmp/ccml-work/src/python/ccml_ext
+  Preparing metadata (pyproject.toml): started
+  Preparing metadata (pyproject.toml): finished with status 'done'
+Building wheels for collected packages: ccml_ext
+  Building wheel for ccml_ext (pyproject.toml): started
+  Building wheel for ccml_ext (pyproject.toml): finished with status 'done'
+  Created wheel for ccml_ext: filename=ccml_ext-0.1.0-cp313-cp313-linux_x86_64.whl size=3181385 sha256=faecbd4a13c04a304acfaa322e8c7659bb902ca534190b9786a419172c11b06d
+  Stored in directory: /tmp/pip-ephem-wheel-cache-cgxa_0ci/wheels/9c/a7/72/cad419c65a09108bf58c5a397ce0901dbf02d3d1616e5ff774
+Successfully built ccml_ext
+Installing collected packages: ccml_ext
+Successfully installed ccml_ext-0.1.0

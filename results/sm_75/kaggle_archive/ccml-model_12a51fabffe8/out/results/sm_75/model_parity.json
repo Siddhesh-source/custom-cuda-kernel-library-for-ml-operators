@@ -1,0 +1,43 @@
+{
+  "model": "gpt2",
+  "eval_source": "wikitext-2-raw-v1 test",
+  "eval_tokens": 4096,
+  "patch_report": {
+    "layernorm": 25,
+    "linear": 36,
+    "linear_gelu": 12,
+    "attention": true
+  },
+  "patch_report_nolinear": {
+    "layernorm": 25,
+    "linear": 0,
+    "linear_gelu": 0,
+    "attention": true
+  },
+  "attention_implementations": {
+    "stock": "sdpa",
+    "stock_eager_attn": "eager",
+    "ccml": "ccml",
+    "ccml_nolinear": "ccml"
+  },
+  "ccml_attention_calls_in_one_forward": 12,
+  "of_which_mask_applied_in_pytorch": 0,
+  "logits_max_abs_err_stock_fp16_vs_fp32": 1.5248584747314453,
+  "logits_max_abs_err_ccml_fp16_vs_fp32": 2.110565185546875,
+  "logits_max_abs_diff_ccml_vs_stock_fp16": 1.875,
+  "logits_max_abs_err_ccml_nolinear_fp16_vs_fp32": 2.4944915771484375,
+  "logits_max_abs_err_stock_eager_attn_fp16_vs_fp32": 1.122406005859375,
+  "logits_scale_max_abs_fp32": 333.1174621582031,
+  "top1_agreement_ccml_vs_fp32": 0.9921875,
+  "top1_agreement_stock_vs_fp32": 0.990234375,
+  "perplexity_fp32": 37.747839232259444,
+  "perplexity_stock_fp16": 37.75889191061115,
+  "perplexity_ccml_fp16": 37.752617337617416,
+  "perplexity_ccml_nolinear_fp16": 37.76490634998279,
+  "perplexity_stock_eager_attn_fp16": 37.75887727810689,
+  "perplexity_delta_ccml_vs_stock_pct": -0.016617471213364876,
+  "gpu": "Tesla T4",
+  "commit": "12a51fabffe8",
+  "torch": "2.11.0+cu130",
+  "transformers": "5.20.2"
+}
