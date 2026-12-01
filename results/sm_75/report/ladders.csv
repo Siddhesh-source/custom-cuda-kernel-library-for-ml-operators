@@ -1,0 +1,16 @@
+op,dtype,tag,algo,median_us,step_speedup,pct_measured_peak,source
+matmul,f32,gpt2s.ffn_up.m512,naive,6722.16,,4.603,matmul_ladder/matmul.csv
+matmul,f32,gpt2s.ffn_up.m512,tiled,4540.72,1.480,6.814,matmul_ladder/matmul.csv
+matmul,f32,gpt2s.ffn_up.m512,register_tiled,1141.47,3.978,27.11,matmul_ladder/matmul.csv
+matmul,f32,gpt2s.ffn_up.m512,vectorized,704.896,1.619,43.9,matmul_ladder/matmul.csv
+matmul,f32,gpt2s.ffn_up.m512,double_buffered,609.28,1.157,50.78,matmul_ladder/matmul.csv
+matmul,f16,gpt2s.ffn_up.m512,double_buffered,628.656,,7.934,tensor_cores/matmul.csv
+matmul,f16,gpt2s.ffn_up.m512,wmma,249.216,2.523,20.01,tensor_cores/matmul.csv
+matmul,f16,gpt2s.ffn_up.m512,mma_sync,137.68,1.810,36.23,tensor_cores/matmul.csv
+layernorm,f16,h768.rows512,two_pass,102.656,,6.753,layernorm_variants/layernorm.csv
+layernorm,f16,h768.rows512,welford,17.648,5.817,39.28,layernorm_variants/layernorm.csv
+layernorm,f16,h768.rows512,warp_per_row,10.112,1.745,68.55,layernorm_variants/layernorm.csv
+layernorm,f16,h768.rows512,vectorized,6.32,1.600,109.7,layernorm_variants/layernorm.csv
+softmax,f16,gpt2s.attn.s512,block_per_row,463.008,,11.96,softmax_variants/softmax.csv
+softmax,f16,gpt2s.attn.s512,online,147.424,3.141,37.55,softmax_variants/softmax.csv
+softmax,f16,gpt2s.attn.s512,warp_per_row,57.344,2.571,96.53,softmax_variants/softmax.csv
