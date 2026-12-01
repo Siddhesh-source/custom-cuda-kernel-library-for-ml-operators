@@ -91,7 +91,7 @@ Token-by-token decoding multiplies a handful of rows (M = 1–16) by large weigh
 | llama1b LM-head 1×32000×2048 | split_k_atomic | 534.5 | 733.2 | **1.37x** |
 | GPT-2 medium LM-head 1×50257×1024 | split_k_atomic | 503.5 | 618.5 | **1.23x** |
 
-The clock audit is in [phase 11](results/phase-11-tensor-cores.md). 16 of the wins ran at the same SM clock as cuBLAS. Re-timed at the vendor's clock, 19 remain wins. The fused bias/GELU/residual epilogue builds on these wins: it beats cuBLAS plus a separate kernel by a median **1.23x** at decode sizes.
+The clock audit is in [phase 11](results/phase-11-tensor-cores.md). 16 of the 21 wins ran at the same SM clock as cuBLAS. After normalizing the other 5 to the vendor's clock, 19 remain wins. The fused bias/GELU/residual epilogue builds on these wins: it beats cuBLAS plus a separate kernel by a median **1.23x** at decode sizes.
 
 ---
 
@@ -103,17 +103,17 @@ Each rung is one isolated change. Its hypothesis was committed before the code (
 
 ### Matmul: GPT-2 small FFN-up, 512×3072×768
 
-| Rung | dtype | Median µs | Step | Cumulative | % of measured peak | Mechanism (profiler-confirmed) |
+| Rung | dtype | Median µs | Step | Cumulative | % of measured peak | Mechanism |
 |---|---|---|---|---|---|---|
 | naive | FP32 | 6,722 | – | 1.0x | 4.6% | – |
-| shared-memory tiling | FP32 | 4,541 | 1.48x | 1.5x | 6.8% | global traffic cut by tile reuse |
-| register blocking 8×8 | FP32 | 1,141 | **3.98x** | 5.9x | 27.1% | registers/thread 37 → 126: each thread now computes 64 outputs |
-| 128-bit vectorized, conflict-free smem | FP32 | 705 | 1.62x | 9.5x | 43.9% | shared-memory bank conflicts **3.35 M → 0** |
-| double buffering | FP32 | 609 | 1.16x | **11.0x** | **50.8%** | long-scoreboard stall ratio **1.46 → 0.02** |
-| WMMA Tensor Cores | FP16 | 249 | 2.52x vs FP16 double-buffered | | | tensor-pipe instructions 0 → 590 K |
-| `mma.sync` m16n8k8 + `ldmatrix`, swizzled smem | FP16 | **137.7** | 1.81x | **48.8x vs FP32 naive** | 36.2% of FP16 TC peak | registers 128 → 114 |
+| shared-memory tiling | FP32 | 4,541 | 1.48x | 1.5x | 6.8% | tile reuse cuts global traffic |
+| register blocking 8×8 | FP32 | 1,141 | **3.98x** | 5.9x | 27.1% | each thread computes 64 outputs from registers |
+| 128-bit vectorized, conflict-free smem | FP32 | 705 | 1.62x | 9.5x | 43.9% | fewer load instructions, no bank conflicts |
+| double buffering | FP32 | 609 | 1.16x | **11.0x** | **50.8%** | next tile loads overlap the math |
+| WMMA Tensor Cores | FP16 | 249 | 2.52x vs FP16 double-buffered | | 20.0% of FP16 TC peak | math moves to the Tensor Cores |
+| `mma.sync` m16n8k8 + `ldmatrix`, swizzled smem | FP16 | **137.7** | 1.81x | **48.8x vs FP32 naive** | 36.2% of FP16 TC peak | explicit fragments, conflict-free `ldmatrix` |
 
-Across all 76 shapes, the per-step medians on large shapes are 5.02x, 1.43x and 1.05x for the CUDA-core rungs, then **2.83x** (WMMA) and **1.53x** (mma.sync). On large FP32 shapes the double-buffered kernel **matches cuBLAS at 44.6% of peak**. It beats cuBLAS on `gpt2s ffn_up m2048` and `llama1b attn_out m2048` even with cuBLAS running at a higher SM clock ([phases 9–10](results/phase-9-10-matmul-ladder.md)).
+The Nsight Compute counters behind each mechanism are in §6. They come from sm_89 and are kept in a separate table, because results from different architectures are never mixed in one table. Across all 76 shapes, the per-step medians on large shapes are 5.02x, 1.43x and 1.05x for the CUDA-core rungs, then **2.83x** (WMMA) and **1.53x** (mma.sync). On large FP32 shapes the double-buffered kernel **matches cuBLAS at 44.6% of peak**. It beats cuBLAS on `gpt2s ffn_up m2048` and `llama1b attn_out m2048` even with cuBLAS running at a higher SM clock ([phases 9–10](results/phase-9-10-matmul-ladder.md)).
 
 ### Layernorm: 512 × 768, FP16
 
@@ -234,7 +234,7 @@ These are reported in full in the phase documents. In summary:
 - **Large FP16 GEMMs (M ≥ 512)** reach a median 0.61x of cuBLAS. Both sides run at the T4's 70 W power cap. The local counters explain each step between ccml rungs, but they cannot partition the remaining cuBLAS gap on the T4 ([phase 11](results/phase-11-tensor-cores.md)).
 - **Softmax at 128 columns** and **many vocabulary-width rows** (≥ 30,522 columns × 128 rows) favour the baselines. The first is launch-latency bound. The second exceeds register residency ([phase 13](results/phase-13-softmax.md)).
 - **GPT-2 against PyTorch's fused SDPA attention:** stock SDPA never materializes the score matrix. Against that baseline the eager ccml forward is 1.14–1.43x slower, and compiled/graph modes are slower too. The per-op dispatch cost is measured ([`model_dispatch.csv`](../results/sm_75/pytorch_extension/model_dispatch.csv)). A fused flash-style attention kernel is the natural next step.
-- **Measurement conditions:** clocks cannot be locked on Kaggle. Clocks are recorded per row and wins are clock-checked. Hardware counters come from sm_89 and timings from sm_75. BF16 Tensor Core kernels are verified on sm_89 only; the T4 has no BF16 Tensor Cores. Shapes come from published model architectures, not production traces.
+- **Measurement conditions:** clocks cannot be locked on Kaggle. Clocks are recorded per row. The matmul and softmax headline wins are clock-checked; the pooled win counts in §2.1 are confidence-interval comparisons, with clocks recorded but not normalized. Hardware counters come from sm_89 and timings from sm_75. BF16 Tensor Core kernels are verified on sm_89 only; the T4 has no BF16 Tensor Cores. Shapes come from published model architectures, not production traces.
 
 ---
 

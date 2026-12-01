@@ -190,7 +190,7 @@ Audited 2026-12-01 for v1.0.
 - [x] All seven R§5 experiments run, results committed: [phase 15](results/phase-15-experiments.md), [report §7](report.md#7-all-seven-required-experiments)
 - [x] Metrics: latency µs, TFLOPS + %peak (matmul), GB/s + %peak BW (row-wise), speedup, max abs/rel error, occupancy, memory throughput, stall reasons [R§6]: CSV schema in [benchmarking.md](benchmarking.md); counters in `profiles/sm_89/*_metrics.csv`
 - [x] Raw CSVs, roofline plots, technical report, demo notebook: [`results/sm_75/`](../results/sm_75/), [`results/sm_75/plots/`](../results/sm_75/plots/), [report.md](report.md), [demo.ipynb](../notebooks/demo.ipynb)
-- [x] Every comparison on same GPU, dtype and clocks, recorded [R§11]: one session per operator; NVML clocks, temperature and throttle reason on every row; wins clock-checked (clocks cannot be locked on Kaggle; see [phase 7](results/phase-7-measurement-infrastructure.md))
+- [x] Every comparison on same GPU, dtype and clocks, recorded [R§11]: one session per operator; NVML clocks, temperature and throttle reason on every row; matmul and softmax headline wins clock-checked (clocks cannot be locked on Kaggle; see [phase 7](results/phase-7-measurement-infrastructure.md))
 
 ---
 

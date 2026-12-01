@@ -55,7 +55,7 @@ achieved occupancy, memory throughput and warp stall reasons.
 | | Arch | Role |
 |---|---|---|
 | **Kaggle T4** | Turing sm_75, 15 GB | **All GPU work**: build, tests, sanitizer, benchmarks, FP16 Tensor Cores, extension, model. The benchmark target |
-| Local GPU | sm_80+ | Only the items in [local.md](local.md) |
+| Local GPU | RTX 3050 A, sm_89 | Only the items in [local.md](local.md): Nsight Compute counters, BF16 Tensor Cores |
 
 Results go in `results/sm_75/`. Numbers from different architectures are never mixed.
 
@@ -84,13 +84,15 @@ Results go in `results/sm_75/`. Numbers from different architectures are never m
 5. Report % of hardware peak, not only speedup.
 6. Report losses honestly. Beating cuBLAS on large square matmul is not expected.
 
-## Current state (2026-11-16)
+## Current state (v1.0, 2026-12-01)
 
-FP32 only. The repository has: naive and tiled matmul; two-pass block-per-row
-layernorm; three-pass block-per-row softmax; a ctypes Python binding; and a
-case study on a T4 in which every operator is 2–11× slower than PyTorch, with
-matmul at 8.6% of FP32 peak. The full gap list is in
-[ROADMAP.md §1](ROADMAP.md#1-compliance-audit--where-the-repository-stands-against-the-spec).
+Every required item of the specification is built and measured on the Tesla T4 ([ROADMAP §1](ROADMAP.md#1-compliance-audit--where-the-repository-stands-against-the-spec): 23 of 23 rows ✅).
+- 22 kernel algorithms across matmul, layernorm and softmax, in FP32, FP16 and BF16, plus fused epilogue, fused residual layernorm and fused masked softmax.
+- ccml is faster in 1,572 of 2,521 decided comparisons against cuBLAS, cuBLASLt, cuDNN, PyTorch eager, torch.compile, Triton and its own unfused pipelines.
+- FP16 matmul beats cuBLAS on 21 of 23 decode shapes. Fused masked softmax beats PyTorch eager on 96 of 96 shapes.
+- GPT-2 small runs with ccml kernels and keeps perplexity within 0.017%.
+
+Results are in the [technical report](report.md). The starting point (FP32 only, 2–11x slower than PyTorch) is recorded in [phase 6](results/phase-6-case-study.md).
 
 ## Deliverables [R§10]
 

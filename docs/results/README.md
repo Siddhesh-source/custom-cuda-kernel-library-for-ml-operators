@@ -29,6 +29,7 @@ in this directory.
 | 14 — PyTorch extension + GPT-2 | [phase-14-pytorch-extension.md](phase-14-pytorch-extension.md) | cpp_extension + custom ops; perplexity within 0.017%; 1.04–1.13x over like-for-like eager GPT-2; 86 tests pass |
 | 15 — Experiments | [phase-15-experiments.md](phase-15-experiments.md) | All seven R§5 experiments, rooflines, step-wise ablation, NCU evidence index |
 | 16 — Report | [../report.md](../report.md) | Technical report; [demo notebook](../../notebooks/demo.ipynb); [run ledger](kaggle-run-ledger.md) |
+| Audit | [submission-audit.md](submission-audit.md) | Clause-by-clause audit against reference.md and mechanical checks: provenance, architecture separation, gating, links |
 
 ## Provenance note
 
