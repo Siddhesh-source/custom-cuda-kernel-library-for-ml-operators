@@ -82,7 +82,8 @@ Data: `results/sm_75/tensor_cores/matmul_epilogue.csv`
 
 - mma_sync: median separate/fused latency 1.02×.
 - split_k: median separate/fused latency 1.07×.
-- Layernorm: pending P3/P4.
+- Residual layernorm: vectorized median 1.16× separate/fused.
+- Residual layernorm: welford median 1.21× separate/fused.
 
 Reproduce with `python scripts/plots.py`.
 
@@ -90,15 +91,19 @@ Masked softmax pairs from `results/sm_75/softmax_variants/softmax_masked.csv`: o
 
 ![Masked softmax fusion](../../results/sm_75/plots/softmax_fusion.png)
 
+![Layernorm fusion](../../results/sm_75/plots/layernorm_fusion.png)
+
 ## End-to-end latency
 
 Does swapping kernels speed up GPT-2?
 
-Data: `results/sm_75/pytorch_extension/`
+Data: `results/sm_75/pytorch_extension/model_latency.csv`
 
-- Pending P3/P4.
-- The final model latency CSV is required for this comparison.
-- Refresh after fetching the final batch.
+![End-to-end latency](../../results/sm_75/plots/model_eager.png)
+
+- Eager CCML / stock latency spans 1.14–1.43×.
+- Each pair uses the same batch and sequence length.
+- The CSV also records compiled and CUDA graph forwards.
 
 Reproduce with `python scripts/plots.py`.
 

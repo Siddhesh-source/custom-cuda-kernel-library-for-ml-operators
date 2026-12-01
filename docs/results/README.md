@@ -24,6 +24,9 @@ in this directory.
 | 9-10 — Matmul ladder | [phase-9-10-matmul-ladder.md](phase-9-10-matmul-ladder.md) | Register blocking 5.0x, vectorized 1.43x, double buffering 1.05-1.35x on T4; parity with cuBLAS on large shapes; 2 target-shape wins |
 | 11 — Tensor Cores | [phase-11-tensor-cores.md](phase-11-tensor-cores.md) | WMMA 2.83x, mma.sync 1.53x on T4 FP16 large shapes; split-K, swizzle, fused epilogue; 19 decode target-shape wins vs cuBLAS, large shapes 0.61x; ctest 9/9, sanitizer clean |
 | 7 — Measurement infrastructure | [phase-7-measurement-infrastructure.md](phase-7-measurement-infrastructure.md) | Spec harness + all baselines on T4; sanitizer clean; 9 measurement defects found and fixed; baseline: ours 0.17-0.31x of best |
+| 12 — Layernorm | [Final layernorm results](phase-12-layernorm.md) | Plain and residual benchmarks |
+| 14 — GPT-2 | [Extension and model results](phase-14-pytorch-extension.md) | Parity, latency, dispatch and Nsight timeline |
+| 15 — Experiments | [Experiment report](phase-15-experiments.md) | Seven experiments and roofline analysis |
 
 ## Provenance note
 

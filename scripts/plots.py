@@ -41,6 +41,18 @@ def main():
                                for k in ['online', 'warp_per_row']}).median()
     save(mask_speed.plot.bar(color='#0072B2', rot=0), 'softmax_fusion',
          'Matched masked softmax kernels', 'Median separate / fused latency')
+    ln = read(DATA / 'layernorm_variants/layernorm_residual.csv')
+    lt = ln.pivot_table(index=['tag', 'dtype'], columns='algo', values='median_us')
+    ln_speed = pd.Series({k: (lt['add+' + k] / lt['fused_' + k]).median()
+                          for k in ['vectorized', 'welford']})
+    save(ln_speed.plot.bar(color='#0072B2', rot=0), 'layernorm_fusion',
+         'Residual layernorm · warm cache', 'Median separate / fused latency')
+    model = read(DATA / 'pytorch_extension/model_latency.csv')
+    latency = model.pivot(index='tag', columns='algo', values='median_us')
+    eager = latency[['eager', 'eager+ccml']]
+    save(eager.plot.bar(color=['#0072B2', '#D55E00'], rot=15), 'model_eager',
+         'GPT-2 FP16 · eager forward', 'Median latency (µs)')
+    relative = eager['eager+ccml'] / eager['eager']
     metrics = []
     for f in sorted((ROOT/'profiles/sm_89').rglob('*metrics.csv')):
         n = pd.read_csv(f,skiprows=[1])
@@ -69,12 +81,13 @@ def main():
     section('Vectorized versus scalar','What changes from register tiling to vectorized loads?', 'results/sm_75/matmul_ladder/matmul.csv','ladder',
             [f'Median paired speedup is {ratio.vectorized.median():.2f}×.', 'The comparison uses default variants for both steps.', 'The step also changes shared-memory layout.'])
     section('Fusion versus separate','Does fusing the epilogue reduce latency?', 'results/sm_75/tensor_cores/matmul_epilogue.csv','fusion',
-            [f'{k}: median separate/fused latency {v:.2f}×.' for k,v in fusion.items()]+['Layernorm: pending P3/P4.'])
+            [f'{k}: median separate/fused latency {v:.2f}×.' for k,v in fusion.items()]+[f'Residual layernorm: {k} median {v:.2f}× separate/fused.' for k,v in ln_speed.items()])
     doc.extend(['Masked softmax pairs from `results/sm_75/softmax_variants/softmax_masked.csv`: '
                 + ', '.join(f'{k} {v:.2f}×' for k, v in mask_speed.items()) + '.',
                 '', '![Masked softmax fusion](../../results/sm_75/plots/softmax_fusion.png)', ''])
-    section('End-to-end latency','Does swapping kernels speed up GPT-2?', 'results/sm_75/pytorch_extension/',None,
-            ['Pending P3/P4.','The final model latency CSV is required for this comparison.','Refresh after fetching the final batch.'])
+    doc.extend(['![Layernorm fusion](../../results/sm_75/plots/layernorm_fusion.png)', ''])
+    section('End-to-end latency','Does swapping kernels speed up GPT-2?', 'results/sm_75/pytorch_extension/model_latency.csv','model_eager',
+            [f'Eager CCML / stock latency spans {relative.min():.2f}–{relative.max():.2f}×.', 'Each pair uses the same batch and sequence length.', 'The CSV also records compiled and CUDA graph forwards.'])
     doc.extend(['## Step-wise ablation','','Removing each step means reverting to its predecessor in the optimization log. The cost is predecessor latency divided by successor latency on matched shapes. These comparisons cannot isolate interactions or predict leave-one-out effects on the final kernel.','','| Optimization | Removed / predecessor | Median cost |','|---|---|---:|'])
     doc.extend([f'| {b} | {a} | {ratio[b].median():.2f}× |' for a,b in zip(chain,chain[1:])])
     doc.extend(['','## Nsight Compute evidence','','Kaggle blocks access to performance counters (local.md L3). These measurements come from the local sm_89 GPU. Values follow launch order in each CSV.','','| Optimization comparison | Counter CSV | Registers/thread |','|---|---|---:|'])

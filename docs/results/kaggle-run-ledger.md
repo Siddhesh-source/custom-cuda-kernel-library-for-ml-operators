@@ -50,6 +50,10 @@ should not be read as an embedded-hash claim.
 | 2026-11-18 06:03:35.613 | `ccml-layernorm-ln` latest listed run, `COMPLETE` | `c3c65100c479` (CSV headers) | Tesla T4, sm_75 | Layernorm and residual benchmarks plus PyTorch baselines; no test totals in this benchmark log | `results/sm_75/kaggle_archive/ccml-layernorm-ln_c3c65100c479/` | — |
 | 2026-11-18 06:03:41.177 | `ccml-sanitize-ln` latest listed run, `COMPLETE` | `c3c6510` correlated by run time; not embedded in build log | Tesla T4, sm_75 | CTest 10/10; pytest binding 68 passed; pytest benchlib 14 passed; no `CCML_RUN_FAILED` marker | `results/sm_75/kaggle_archive/ccml-sanitize-ln_c3c65100c479/` | — |
 | 2026-11-18 07:09:12.353 | `ccml-model` latest listed run, `COMPLETE` | `12a51fabffe8` (build log and CSVs) | Tesla T4, sm_75 | 86 passed, 12 skipped; recovered output includes eager-attention and per-op dispatch results added at `3ef5be9` | `results/sm_75/kaggle_archive/ccml-model_12a51fabffe8/` | — |
+| 2026-12-01 | `isiddhesh3011/ccml-sanitize` | `d7ff0c592463` | Tesla T4, sm_75 | 11/11 CTest, 82 pytest passes, 40 successful sanitizer invocations | `results/sm_75/final_sanitize/` | — |
+| 2026-12-01 | `isiddhesh3011/ccml-layernorm` | `d7ff0c592463` | Unassigned | Deleted while queued | No output | ccml-layernorm-retry-dec01 |
+| 2026-12-01 | `isiddhesh3011/ccml-layernorm-retry-dec01` | `d7ff0c592463` | Tesla T4, sm_75 | Benchmark and baseline CSVs fetched | `results/sm_75/layernorm_variants/` | — |
+| 2026-12-01 | `isiddhesh3011/ccml-model` | `d7ff0c592463` | Tesla T4, sm_75 | 48 latency gates passed, Nsight trace captured | `results/sm_75/pytorch_extension/` | — |
 
 ## AUTO threshold check
 

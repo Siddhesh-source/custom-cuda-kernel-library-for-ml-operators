@@ -1,0 +1,383 @@
+ccml remote build on Kaggle
+python: 3.13.16
+unpacked 158 files into /tmp/ccml-work/src
+
+========================================================================
+CUDA toolkit
+$ nvcc --version
+========================================================================
+nvcc: NVIDIA (R) Cuda compiler driver
+Copyright (c) 2005-2025 NVIDIA Corporation
+Built on Wed_Aug_20_01:58:59_PM_PDT_2025
+Cuda compilation tools, release 13.0, V13.0.88
+Build cuda_13.0.r13.0/compiler.36424714_0
+
+========================================================================
+GPU and driver
+$ nvidia-smi
+========================================================================
+Tue Dec  1 13:39:51 2026       
++-----------------------------------------------------------------------------------------+
+| NVIDIA-SMI 580.178.04             Driver Version: 580.178.04     CUDA Version: 13.0     |
++-----------------------------------------+------------------------+----------------------+
+| GPU  Name                 Persistence-M | Bus-Id          Disp.A | Volatile Uncorr. ECC |
+| Fan  Temp   Perf          Pwr:Usage/Cap |           Memory-Usage | GPU-Util  Compute M. |
+|                                         |                        |               MIG M. |
+|=========================================+========================+======================|
+|   0  Tesla T4                       Off |   00000000:00:04.0 Off |                    0 |
+| N/A   59C    P8             11W /   70W |       0MiB /  15360MiB |      0%      Default |
+|                                         |                        |                  N/A |
++-----------------------------------------+------------------------+----------------------+
+|   1  Tesla T4                       Off |   00000000:00:05.0 Off |                    0 |
+| N/A   53C    P8             10W /   70W |       0MiB /  15360MiB |      0%      Default |
+|                                         |                        |                  N/A |
++-----------------------------------------+------------------------+----------------------+
+
++-----------------------------------------------------------------------------------------+
+| Processes:                                                                              |
+|  GPU   GI   CI              PID   Type   Process name                        GPU Memory |
+|        ID   ID                                                               Usage      |
+|=========================================================================================|
+|  No running processes found                                                             |
++-----------------------------------------------------------------------------------------+
+
+Detected Tesla T4, building for sm_75
+cmake: cmake version 3.31.10
+generator: Ninja
+cuDNN from the PyTorch wheel: /usr/local/lib/python3.13/dist-packages/nvidia/cudnn
+
+========================================================================
+Configure
+$ cmake -S /tmp/ccml-work/src -B /tmp/ccml-work/build -G Ninja -DCMAKE_BUILD_TYPE=Release -DCCML_CUDA_ARCHITECTURES=75 -DCCML_WARNINGS_AS_ERRORS=ON -DCUDNN_ROOT=/usr/local/lib/python3.13/dist-packages/nvidia/cudnn
+========================================================================
+-- The CXX compiler identification is GNU 13.3.0
+-- The CUDA compiler identification is NVIDIA 13.0.88 with host compiler GNU 13.3.0
+-- Detecting CXX compiler ABI info
+-- Detecting CXX compiler ABI info - done
+-- Check for working CXX compiler: /usr/bin/c++ - skipped
+-- Detecting CXX compile features
+-- Detecting CXX compile features - done
+-- Detecting CUDA compiler ABI info
+-- Detecting CUDA compiler ABI info - done
+-- Check for working CUDA compiler: /usr/local/cuda/bin/nvcc - skipped
+-- Detecting CUDA compile features
+-- Detecting CUDA compile features - done
+-- Found CUDAToolkit: /usr/local/cuda/targets/x86_64-linux/include;/usr/local/cuda/targets/x86_64-linux/include/cccl (found version "13.0.88")
+-- Performing Test CMAKE_HAVE_LIBC_PTHREAD
+-- Performing Test CMAKE_HAVE_LIBC_PTHREAD - Success
+-- Found Threads: TRUE
+-- ccml bench: NVML telemetry enabled (/usr/local/nvidia/lib64/libnvidia-ml.so)
+-- ccml bench: cuDNN baseline enabled (/usr/lib/x86_64-linux-gnu/libcudnn.so)
+-- Configuring done (4.8s)
+-- Generating done (0.1s)
+-- Build files have been written to: /tmp/ccml-work/build
+
+========================================================================
+Build
+$ cmake --build /tmp/ccml-work/build --parallel
+========================================================================
+[1/80] Building CXX object src/CMakeFiles/ccml.dir/common/status.cpp.o
+[2/80] Building CXX object src/CMakeFiles/ccml.dir/common/memory.cpp.o
+[3/80] Building CXX object src/CMakeFiles/ccml.dir/common/device.cpp.o
+[4/80] Building CXX object support/CMakeFiles/ccml_support.dir/random.cpp.o
+[5/80] Building CXX object support/CMakeFiles/ccml_support.dir/compare.cpp.o
+[6/80] Building CXX object support/CMakeFiles/ccml_support.dir/reference.cpp.o
+[7/80] Building CXX object tests/CMakeFiles/ccml_test_support.dir/support/harness.cpp.o
+[8/80] Building CXX object bench/CMakeFiles/ccml_bench_support.dir/support/stats.cpp.o
+[9/80] Building CXX object bench/CMakeFiles/ccml_bench_support.dir/support/metrics.cpp.o
+[10/80] Building CXX object bench/CMakeFiles/ccml_bench_support.dir/support/telemetry.cpp.o
+[11/80] Building CXX object bench/CMakeFiles/ccml_bench_support.dir/support/shapes.cpp.o
+[12/80] Building CXX object bench/CMakeFiles/ccml_bench_support.dir/support/timer.cpp.o
+[13/80] Building CXX object bench/CMakeFiles/ccml_bench_support.dir/support/report.cpp.o
+[14/80] Building CXX object bench/CMakeFiles/ccml_bench_baselines.dir/baselines/cublas.cpp.o
+[15/80] Building CUDA object bench/CMakeFiles/ccml_bench_support.dir/support/spin.cu.o
+[16/80] Building CXX object bench/CMakeFiles/ccml_bench_support.dir/support/driver.cpp.o
+[17/80] Building CXX object bench/CMakeFiles/ccml_bench_baselines.dir/baselines/cudnn_softmax.cpp.o
+[18/80] Building CUDA object bench/CMakeFiles/ccml_bench_baselines.dir/baselines/epilogue.cu.o
+[19/80] Building CXX object examples/CMakeFiles/ccml_device_query.dir/device_query.cpp.o
+[20/80] Building CUDA object bench/CMakeFiles/ccml_bench_baselines.dir/baselines/residual_add.cu.o
+[21/80] Building CUDA object bench/CMakeFiles/ccml_bench_baselines.dir/baselines/scale_mask.cu.o
+[22/80] Building CXX object examples/CMakeFiles/ccml_usage.dir/usage.cpp.o
+[23/80] Building CXX object tests/CMakeFiles/ccml_test_infrastructure.dir/support/test_main.cpp.o
+[24/80] Building CXX object tests/CMakeFiles/ccml_test_harness.dir/support/test_main.cpp.o
+[25/80] Building CXX object tests/CMakeFiles/ccml_test_harness.dir/test_harness.cpp.o
+[26/80] Building CXX object tests/CMakeFiles/ccml_test_matmul.dir/support/test_main.cpp.o
+[27/80] Building CXX object tests/CMakeFiles/ccml_test_matmul.dir/test_matmul.cpp.o
+[28/80] Building CXX object tests/CMakeFiles/ccml_test_layernorm.dir/support/test_main.cpp.o
+[29/80] Building CUDA object tests/CMakeFiles/ccml_test_infrastructure.dir/test_infrastructure.cu.o
+[30/80] Building CXX object tests/CMakeFiles/ccml_test_layernorm_residual.dir/support/test_main.cpp.o
+[31/80] Building CXX object tests/CMakeFiles/ccml_test_layernorm.dir/test_layernorm.cpp.o
+[32/80] Building CXX object tests/CMakeFiles/ccml_test_softmax.dir/support/test_main.cpp.o
+[33/80] Building CXX object tests/CMakeFiles/ccml_test_softmax.dir/test_softmax.cpp.o
+[34/80] Building CXX object tests/CMakeFiles/ccml_test_softmax_masked.dir/support/test_main.cpp.o
+[35/80] Building CXX object tests/CMakeFiles/ccml_test_layernorm_residual.dir/test_layernorm_residual.cpp.o
+[36/80] Building CXX object tests/CMakeFiles/ccml_test_dtypes.dir/support/test_main.cpp.o
+[37/80] Building CXX object tests/CMakeFiles/ccml_test_softmax_masked.dir/test_softmax_masked.cpp.o
+[38/80] Building CXX object tests/CMakeFiles/ccml_test_matmul_tc.dir/support/test_main.cpp.o
+[39/80] Building CUDA object src/CMakeFiles/ccml.dir/layernorm/layernorm.cu.o
+[40/80] Building CUDA object src/CMakeFiles/ccml.dir/softmax/softmax.cu.o
+[41/80] Building CXX object tests/CMakeFiles/ccml_test_matmul_epilogue.dir/support/test_main.cpp.o
+[42/80] Building CXX object tests/CMakeFiles/ccml_test_dtypes.dir/test_dtypes.cpp.o
+[43/80] Linking CXX static library lib/libccml_bench_baselines.a
+[44/80] Building CXX object tests/CMakeFiles/ccml_test_bench_stats.dir/support/test_main.cpp.o
+[45/80] Building CXX object tests/CMakeFiles/ccml_test_bench_stats.dir/test_bench_stats.cpp.o
+[46/80] Building CXX object tests/CMakeFiles/ccml_test_matmul_tc.dir/test_matmul_tc.cpp.o
+[47/80] Building CXX object bench/CMakeFiles/ccml_bench_layernorm.dir/bench_layernorm.cpp.o
+[48/80] Building CXX object tests/CMakeFiles/ccml_test_matmul_epilogue.dir/test_matmul_epilogue.cpp.o
+[49/80] Building CXX object bench/CMakeFiles/ccml_bench_softmax.dir/bench_softmax.cpp.o
+[50/80] Building CXX object bench/CMakeFiles/ccml_bench_matmul.dir/bench_matmul.cpp.o
+[51/80] Building CXX object bench/CMakeFiles/ccml_bench_matmul_epilogue.dir/bench_matmul_epilogue.cpp.o
+[52/80] Building CXX object bench/CMakeFiles/ccml_bench_layernorm_residual.dir/bench_layernorm_residual.cpp.o
+[53/80] Building CXX object bench/CMakeFiles/ccml_bench_softmax_masked.dir/bench_softmax_masked.cpp.o
+[54/80] Building CUDA object bench/CMakeFiles/ccml_bench_peaks.dir/bench_peaks.cu.o
+[55/80] Building CUDA object src/CMakeFiles/ccml.dir/matmul/matmul.cu.o
+[56/80] Linking CXX shared library lib/libccml.so.0.1.0
+[57/80] Creating library symlink lib/libccml.so.0 lib/libccml.so
+[58/80] Linking CXX static library lib/libccml_support.a
+[59/80] Linking CXX static library lib/libccml_test_support.a
+[60/80] Linking CXX static library lib/libccml_bench_support.a
+[61/80] Linking CXX executable bin/ccml_test_harness
+[62/80] Linking CXX executable bin/ccml_usage
+[63/80] Linking CXX executable bin/ccml_test_layernorm
+[64/80] Linking CXX executable bin/ccml_device_query
+[65/80] Linking CXX executable bin/ccml_test_infrastructure
+[66/80] Linking CXX executable bin/ccml_test_softmax
+[67/80] Linking CXX executable bin/ccml_test_matmul
+[68/80] Linking CXX executable bin/ccml_test_layernorm_residual
+[69/80] Linking CXX executable bin/ccml_test_softmax_masked
+[70/80] Linking CXX executable bin/ccml_test_matmul_epilogue
+[71/80] Linking CXX executable bin/ccml_test_dtypes
+[72/80] Linking CXX executable bin/ccml_test_matmul_tc
+[73/80] Linking CXX executable bin/ccml_bench_matmul
+[74/80] Linking CXX executable bin/ccml_bench_softmax
+[75/80] Linking CXX executable bin/ccml_bench_layernorm_residual
+[76/80] Linking CXX executable bin/ccml_test_bench_stats
+[77/80] Linking CXX executable bin/ccml_bench_softmax_masked
+[78/80] Linking CXX executable bin/ccml_bench_layernorm
+[79/80] Linking CXX executable bin/ccml_bench_peaks
+[80/80] Linking CXX executable bin/ccml_bench_matmul_epilogue
+
+========================================================================
+Install rules
+$ cmake --install /tmp/ccml-work/build --prefix /tmp/ccml-work/install
+========================================================================
+-- Install configuration: "Release"
+-- Installing: /tmp/ccml-work/install/lib/libccml.so.0.1.0
+-- Installing: /tmp/ccml-work/install/lib/libccml.so.0
+-- Set non-toolchain portion of runtime path of "/tmp/ccml-work/install/lib/libccml.so.0.1.0" to ""
+-- Installing: /tmp/ccml-work/install/lib/libccml.so
+-- Installing: /tmp/ccml-work/install/include
+-- Installing: /tmp/ccml-work/install/include/ccml
+-- Installing: /tmp/ccml-work/install/include/ccml/ccml.h
+-- Installing: /tmp/ccml-work/install/include/ccml/layernorm.h
+-- Installing: /tmp/ccml-work/install/include/ccml/softmax.h
+-- Installing: /tmp/ccml-work/install/include/ccml/export.h
+-- Installing: /tmp/ccml-work/install/include/ccml/device.h
+-- Installing: /tmp/ccml-work/install/include/ccml/memory.h
+-- Installing: /tmp/ccml-work/install/include/ccml/tuning.h
+-- Installing: /tmp/ccml-work/install/include/ccml/matmul.h
+-- Installing: /tmp/ccml-work/install/include/ccml/types.h
+-- Installing: /tmp/ccml-work/install/include/ccml/status.h
+-- Installing: /tmp/ccml-work/install/include/ccml/version.h
+-- Installing: /tmp/ccml-work/install/lib/cmake/ccml/ccml-targets.cmake
+-- Installing: /tmp/ccml-work/install/lib/cmake/ccml/ccml-targets-release.cmake
+-- Installing: /tmp/ccml-work/install/lib/cmake/ccml/ccml-config.cmake
+-- Installing: /tmp/ccml-work/install/lib/cmake/ccml/ccml-config-version.cmake
+
+========================================================================
+Device properties
+$ /tmp/ccml-work/build/bin/ccml_device_query
+========================================================================
+ccml 0.1.0
+
+device 0: Tesla T4
+  compute capability      : 7.5 (build with sm_75)
+  multiprocessors         : 40
+  max threads / block     : 1024
+  max threads / SM        : 1024
+  warp size               : 32
+  shared memory / block   : 49152 bytes
+  shared memory / SM      : 65536 bytes
+  registers / block       : 65536
+  global memory           : 14.56 GiB
+  L2 cache                : 4096 KiB
+  memory bus width        : 256 bits
+  memory clock            : 5001000 kHz
+  SM clock                : 1590000 kHz
+  theoretical peak BW     : 320.1 GB/s (ceiling, not achieved)
+
+device 1: Tesla T4
+  compute capability      : 7.5 (build with sm_75)
+  multiprocessors         : 40
+  max threads / block     : 1024
+  max threads / SM        : 1024
+  warp size               : 32
+  shared memory / block   : 49152 bytes
+  shared memory / SM      : 65536 bytes
+  registers / block       : 65536
+  global memory           : 14.56 GiB
+  L2 cache                : 4096 KiB
+  memory bus width        : 256 bits
+  memory clock            : 5001000 kHz
+  SM clock                : 1590000 kHz
+  theoretical peak BW     : 320.1 GB/s (ceiling, not achieved)
+
+========================================================================
+Usage example
+$ /tmp/ccml-work/build/bin/ccml_usage
+========================================================================
+ccml 0.1.0
+
+  input        0.0000   1.0000   2.0000   3.0000   4.0000   5.0000   6.0000   7.0000
+  softmax      0.0006   0.0016   0.0043   0.0116   0.0315   0.0856   0.2326   0.6323
+             row sums to 1.000000
+  layernorm   -1.5275  -1.0911  -0.6547  -0.2182   0.2182   0.6547   1.0911   1.5275
+
+  matmul:
+  ccml_matmul_f32
+
+========================================================================
+GPU job (scripts/kaggle_job.sh sanitize all)
+$ bash /tmp/ccml-work/src/scripts/kaggle_job.sh /tmp/ccml-work/src /tmp/ccml-work/build /kaggle/working/out sanitize all
+========================================================================
+
+######## [sanitize] environment  (13:40:59)
+setup_env exit 0
+
+== tools
+nvidia-smi: /opt/bin/nvidia-smi
+nvcc: /usr/local/cuda/bin/nvcc
+ncu: /usr/local/cuda/bin/ncu
+nsys: /usr/local/bin/nsys
+compute-sanitizer: /usr/local/cuda/bin/compute-sanitizer
+cmake: /usr/local/bin/cmake
+ninja: /usr/local/bin/ninja
+python: /usr/bin/python3
+
+== nvidia-smi
+name, compute_cap, driver_version, memory.total [MiB], clocks.max.sm [MHz], clocks.max.memory [MHz], power.limit [W]
+Tesla T4, 7.5, 580.178.04, 15360 MiB, 1590 MHz, 5001 MHz, 70.00 W
+Tesla T4, 7.5, 580.178.04, 15360 MiB, 1590 MHz, 5001 MHz, 70.00 W
+
+== nvcc
+Cuda compilation tools, release 13.0, V13.0.88
+Build cuda_13.0.r13.0/compiler.36424714_0
+
+== ncu
+Version 2025.3.1.0 (build 36398880) (public-release)
+
+== nsys
+NVIDIA Nsight Systems version 2025.3.1.0
+
+== compute-sanitizer
+Version 2025.3.1.0 (build 36400806) (public-release)
+
+== cmake
+cmake version 3.31.10
+
+== venv (/tmp/ccml-venv from /usr/bin/python3, system site packages: reuses the CUDA PyTorch)
+venv unusable here; using /usr/bin/python3 directly
+python in use: /usr/bin/python3
+torch 2.11.0+cu130 cuda 13.0 available True Tesla T4
+triton 3.6.0
+numpy 2.1.3
+pandas 2.3.3
+matplotlib 3.10.0
+pytest 8.4.2
+pynvml ok
+python for this job: /usr/bin/python3
+payload commit: d7ff0c592463
+
+######## [sanitize] correctness tests (ctest)  (13:41:10)
+Internal ctest changing into directory: /tmp/ccml-work/build
+Test project /tmp/ccml-work/build
+      Start  1: infrastructure
+ 1/11 Test  #1: infrastructure ...................   Passed    0.60 sec
+      Start  2: harness
+ 2/11 Test  #2: harness ..........................   Passed    0.50 sec
+      Start  3: matmul
+ 3/11 Test  #3: matmul ...........................   Passed    8.57 sec
+      Start  4: layernorm
+ 4/11 Test  #4: layernorm ........................   Passed    1.66 sec
+      Start  5: layernorm_residual
+ 5/11 Test  #5: layernorm_residual ...............   Passed    1.08 sec
+      Start  6: softmax
+ 6/11 Test  #6: softmax ..........................   Passed    1.35 sec
+      Start  7: softmax_masked
+ 7/11 Test  #7: softmax_masked ...................   Passed    0.58 sec
+      Start  8: dtypes
+ 8/11 Test  #8: dtypes ...........................   Passed    2.55 sec
+      Start  9: matmul_tc
+ 9/11 Test  #9: matmul_tc ........................   Passed   21.07 sec
+      Start 10: matmul_epilogue
+10/11 Test #10: matmul_epilogue ..................   Passed    5.18 sec
+      Start 11: bench_stats
+11/11 Test #11: bench_stats ......................   Passed    0.03 sec
+
+100% tests passed, 0 tests failed out of 11
+
+Total Test time (real) =  43.19 sec
+
+######## [sanitize] python measurement-helper tests  (13:41:54)
+..............                                                           [100%]
+14 passed in 51.41s
+
+######## [sanitize] ctypes binding tests (interim binding, until the cpp_extension replaces it)  (13:42:48)
+....................................................................     [100%]
+68 passed in 2.59s
+
+######## [sanitize] compute-sanitizer  (13:42:52)
+suite            tool       exit     result
+infrastructure   memcheck   0        ========= ERROR SUMMARY: 1 error (expected: deliberate OOM in cuda_failures_carry_the_runtime_message)
+infrastructure   racecheck  0        ========= RACECHECK SUMMARY: 0 hazards displayed (0 errors, 0 warnings)
+infrastructure   initcheck  0        ========= ERROR SUMMARY: 0 errors
+infrastructure   synccheck  0        ========= ERROR SUMMARY: 0 errors
+harness          memcheck   0        ========= ERROR SUMMARY: 0 errors
+harness          racecheck  0        ========= RACECHECK SUMMARY: 0 hazards displayed (0 errors, 0 warnings)
+harness          initcheck  0        ========= ERROR SUMMARY: 0 errors
+harness          synccheck  0        ========= ERROR SUMMARY: 0 errors
+matmul           memcheck   0        ========= ERROR SUMMARY: 0 errors
+matmul           racecheck  0        ========= RACECHECK SUMMARY: 0 hazards displayed (0 errors, 0 warnings)
+matmul           initcheck  0        ========= ERROR SUMMARY: 0 errors
+matmul           synccheck  0        ========= ERROR SUMMARY: 0 errors
+matmul_tc        memcheck   0        ========= ERROR SUMMARY: 0 errors
+matmul_tc        racecheck  0        ========= RACECHECK SUMMARY: 0 hazards displayed (0 errors, 0 warnings)
+matmul_tc        initcheck  0        ========= ERROR SUMMARY: 0 errors
+matmul_tc        synccheck  0        ========= ERROR SUMMARY: 0 errors
+matmul_epilogue  memcheck   0        ========= ERROR SUMMARY: 0 errors
+matmul_epilogue  racecheck  0        ========= RACECHECK SUMMARY: 0 hazards displayed (0 errors, 0 warnings)
+matmul_epilogue  initcheck  0        ========= ERROR SUMMARY: 0 errors
+matmul_epilogue  synccheck  0        ========= ERROR SUMMARY: 0 errors
+layernorm        memcheck   0        ========= ERROR SUMMARY: 0 errors
+layernorm        racecheck  0        ========= RACECHECK SUMMARY: 0 hazards displayed (0 errors, 0 warnings)
+layernorm        initcheck  0        ========= ERROR SUMMARY: 0 errors
+layernorm        synccheck  0        ========= ERROR SUMMARY: 0 errors
+layernorm_residual memcheck   0        ========= ERROR SUMMARY: 0 errors
+layernorm_residual racecheck  0        ========= RACECHECK SUMMARY: 0 hazards displayed (0 errors, 0 warnings)
+layernorm_residual initcheck  0        ========= ERROR SUMMARY: 0 errors
+layernorm_residual synccheck  0        ========= ERROR SUMMARY: 0 errors
+softmax          memcheck   0        ========= ERROR SUMMARY: 0 errors
+softmax          racecheck  0        ========= RACECHECK SUMMARY: 0 hazards displayed (0 errors, 0 warnings)
+softmax          initcheck  0        ========= ERROR SUMMARY: 0 errors
+softmax          synccheck  0        ========= ERROR SUMMARY: 0 errors
+softmax_masked   memcheck   0        ========= ERROR SUMMARY: 0 errors
+softmax_masked   racecheck  0        ========= RACECHECK SUMMARY: 0 hazards displayed (0 errors, 0 warnings)
+softmax_masked   initcheck  0        ========= ERROR SUMMARY: 0 errors
+softmax_masked   synccheck  0        ========= ERROR SUMMARY: 0 errors
+dtypes           memcheck   0        ========= ERROR SUMMARY: 0 errors
+dtypes           racecheck  0        ========= RACECHECK SUMMARY: 0 hazards displayed (0 errors, 0 warnings)
+dtypes           initcheck  0        ========= ERROR SUMMARY: 0 errors
+dtypes           synccheck  0        ========= ERROR SUMMARY: 0 errors
+sanitize exit 0
+
+######## [sanitize] done  (13:55:35)
+total 28
+drwxr-xr-x 3 root root 4096 Dec  1 13:42 .
+drwxr-xr-x 3 root root 4096 Dec  1 13:40 ..
+-rw-r--r-- 1 root root 1272 Dec  1 13:41 ctest.txt
+-rw-r--r-- 1 root root 1157 Dec  1 13:41 env_sanitize.txt
+-rw-r--r-- 1 root root  100 Dec  1 13:42 pytest_benchlib.txt
+-rw-r--r-- 1 root root   99 Dec  1 13:42 pytest_binding.txt
+drwxr-xr-x 2 root root 4096 Dec  1 13:55 sanitizer
+
+done. Full log written to /kaggle/working/ccml_build_log.txt

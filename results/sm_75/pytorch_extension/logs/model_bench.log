@@ -1,0 +1,64 @@
+Warning: You are sending unauthenticated requests to the HF Hub. Please set a HF_TOKEN to enable higher rate limits and faster downloads.
+Loading weights:   0%|          | 0/148 [00:00<?, ?it/s]Loading weights: 100%|██████████| 148/148 [00:00<00:00, 2507.34it/s]
+attention implementations: {'stock': 'sdpa', 'stock_eager_attn': 'eager', 'ccml': 'ccml', 'ccml_nolinear': 'ccml'}
+patched: {'layernorm': 25, 'linear': 36, 'linear_gelu': 12, 'attention': True}; no-linear: {'layernorm': 25, 'linear': 0, 'linear_gelu': 0, 'attention': True}
+Generating test split:   0%|          | 0/4358 [00:00<?, ? examples/s]Generating test split: 100%|██████████| 4358/4358 [00:00<00:00, 76001.33 examples/s]
+Generating train split:   0%|          | 0/36718 [00:00<?, ? examples/s]Generating train split: 100%|██████████| 36718/36718 [00:00<00:00, 732589.62 examples/s]
+Generating validation split:   0%|          | 0/3760 [00:00<?, ? examples/s]Generating validation split: 100%|██████████| 3760/3760 [00:00<00:00, 605350.19 examples/s]
+[transformers] Token indices sequence length is longer than the specified maximum sequence length for this model (287644 > 1024). Running this sequence through the model will result in indexing errors
+{
+  "model": "gpt2",
+  "eval_source": "wikitext-2-raw-v1 test",
+  "eval_tokens": 4096,
+  "patch_report": {
+    "layernorm": 25,
+    "linear": 36,
+    "linear_gelu": 12,
+    "attention": true
+  },
+  "patch_report_nolinear": {
+    "layernorm": 25,
+    "linear": 0,
+    "linear_gelu": 0,
+    "attention": true
+  },
+  "attention_implementations": {
+    "stock": "sdpa",
+    "stock_eager_attn": "eager",
+    "ccml": "ccml",
+    "ccml_nolinear": "ccml"
+  },
+  "ccml_attention_calls_in_one_forward": 12,
+  "of_which_mask_applied_in_pytorch": 0,
+  "logits_max_abs_err_stock_fp16_vs_fp32": 1.5248584747314453,
+  "logits_max_abs_err_ccml_fp16_vs_fp32": 2.110565185546875,
+  "logits_max_abs_diff_ccml_vs_stock_fp16": 1.875,
+  "logits_max_abs_err_ccml_nolinear_fp16_vs_fp32": 2.4944915771484375,
+  "logits_max_abs_err_stock_eager_attn_fp16_vs_fp32": 1.122406005859375,
+  "logits_scale_max_abs_fp32": 333.1174621582031,
+  "top1_agreement_ccml_vs_fp32": 0.9921875,
+  "top1_agreement_stock_vs_fp32": 0.990234375,
+  "perplexity_fp32": 37.747839232259444,
+  "perplexity_stock_fp16": 37.75889191061115,
+  "perplexity_ccml_fp16": 37.752617337617416,
+  "perplexity_ccml_nolinear_fp16": 37.76490634998279,
+  "perplexity_stock_eager_attn_fp16": 37.75887727810689,
+  "perplexity_delta_ccml_vs_stock_pct": -0.016617471213364876,
+  "gpu": "Tesla T4",
+  "commit": "d7ff0c592463",
+  "torch": "2.11.0+cu130",
+  "transformers": "5.20.2"
+}
+W1201 13:59:39.459000 831 torch/_inductor/utils.py:1731] [0/0] Not enough SMs to use max_autotune_gemm mode
+done b1 s128 (72.3s)
+done b1 s512 (103.4s)
+done b8 s128 (118.6s)
+done b8 s512 (349.5s)
+wrote /kaggle/working/out/results/sm_75/model_latency.csv
+dispatch layernorm ccml: 28.29 us/call
+dispatch layernorm pytorch_eager: 11.45 us/call
+dispatch softmax_masked ccml: 26.40 us/call
+dispatch softmax_masked pytorch_eager: 14.68 us/call
+dispatch linear_gelu ccml: 37.21 us/call
+dispatch linear_gelu pytorch_eager: 27.52 us/call
+wrote /kaggle/working/out/results/sm_75/model_dispatch.csv

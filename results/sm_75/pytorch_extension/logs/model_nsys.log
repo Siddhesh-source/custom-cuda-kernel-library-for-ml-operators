@@ -1,0 +1,8 @@
+Loading weights:   0%|          | 0/148 [00:00<?, ?it/s]Loading weights: 100%|██████████| 148/148 [00:00<00:00, 2750.13it/s]
+Capture range started in the application.
+Capture range ended in the application.
+Generating '/tmp/nsys-report-86d8.qdstrm'
+[1/1] [0%                          ] gpt2_b1_s128.nsys-repProcessing events...
+[1/1] [0%                          ] gpt2_b1_s128.nsys-rep[1/1] [===================82%      ] gpt2_b1_s128.nsys-rep[1/1] [========================100%] gpt2_b1_s128.nsys-rep[1/1] [========================100%] gpt2_b1_s128.nsys-rep
+Generated:
+	/tmp/tmp.o7BeSwThaX/gpt2_b1_s128.nsys-rep
