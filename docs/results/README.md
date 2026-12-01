@@ -20,13 +20,15 @@ in this directory.
 | 4 — Library consolidation | [phase-4-library-refactor.md](phase-4-library-refactor.md) | 64/64 passed; duplication removed, one-command build and test |
 | 5 — PyTorch interface | [phase-5-pytorch-interface.md](phase-5-pytorch-interface.md) | 31/31 Python tests; zero-copy CUDA tensors on torch's stream |
 | 6 — Matmul + case study | [phase-6-case-study.md](phase-6-case-study.md) | All 3 operators correct; **2-11x slower than PyTorch**; matmul at 8.6% of fp32 peak |
+| 7 — Measurement infrastructure | [phase-7-measurement-infrastructure.md](phase-7-measurement-infrastructure.md) | Spec harness + all baselines on T4; sanitizer clean; 9 measurement defects found and fixed; baseline: ours 0.17-0.31x of best |
 | 8 — FP16 and BF16 | [phase-8-multi-dtype.md](phase-8-multi-dtype.md) | All operators in FP16/BF16; ctest 7/7, pytest 68/68 (torch fp64), sanitizer 24/24 clean on T4 |
 | 9-10 — Matmul ladder | [phase-9-10-matmul-ladder.md](phase-9-10-matmul-ladder.md) | Register blocking 5.0x, vectorized 1.43x, double buffering 1.05-1.35x on T4; parity with cuBLAS on large shapes; 2 target-shape wins |
 | 11 — Tensor Cores | [phase-11-tensor-cores.md](phase-11-tensor-cores.md) | WMMA 2.83x, mma.sync 1.53x on T4 FP16 large shapes; split-K, swizzle, fused epilogue; 19 decode target-shape wins vs cuBLAS, large shapes 0.61x; ctest 9/9, sanitizer clean |
-| 7 — Measurement infrastructure | [phase-7-measurement-infrastructure.md](phase-7-measurement-infrastructure.md) | Spec harness + all baselines on T4; sanitizer clean; 9 measurement defects found and fixed; baseline: ours 0.17-0.31x of best |
-| 12 — Layernorm | [Final layernorm results](phase-12-layernorm.md) | Plain and residual benchmarks |
-| 14 — GPT-2 | [Extension and model results](phase-14-pytorch-extension.md) | Parity, latency, dispatch and Nsight timeline |
-| 15 — Experiments | [Experiment report](phase-15-experiments.md) | Seven experiments and roofline analysis |
+| 12 — Layernorm | [phase-12-layernorm.md](phase-12-layernorm.md) | Ladder 16.2x over two-pass; 95–98% of DRAM BW; beats torch.compile 95/114 (FP32 38/38); fused residual beats eager 113/114 |
+| 13 — Softmax | [phase-13-softmax.md](phase-13-softmax.md) | Online, warp/block-resident, split-row, fused mask; DRAM peak; fused mask beats eager 96/96 (median 3.18x); 4.06x over cuDNN on vocab rows |
+| 14 — PyTorch extension + GPT-2 | [phase-14-pytorch-extension.md](phase-14-pytorch-extension.md) | cpp_extension + custom ops; perplexity within 0.017%; 1.04–1.13x over like-for-like eager GPT-2; 86 tests pass |
+| 15 — Experiments | [phase-15-experiments.md](phase-15-experiments.md) | All seven R§5 experiments, rooflines, step-wise ablation, NCU evidence index |
+| 16 — Report | [../report.md](../report.md) | Technical report; [demo notebook](../../notebooks/demo.ipynb); [run ledger](kaggle-run-ledger.md) |
 
 ## Provenance note
 

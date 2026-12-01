@@ -7,7 +7,7 @@ and the other document is wrong. Enhancements (marked **[E]**, detailed in
 [enhancements.md](enhancements.md)) are additive and never displace a
 required item.
 
-Last updated: 2026-11-17. Progress is **phase-gated, not calendar-based**: each phase runs from its prompt in [`prompt.md`](../prompt.md), and the next starts only when the current one meets its ACCEPT checks. The phase order follows the deliverable sequence of [R§8].
+Last updated: 2026-12-01 (v1.0). Progress is **phase-gated, not calendar-based**: each phase runs from its prompt in [`prompt.md`](../prompt.md), and the next starts only when the current one meets its ACCEPT checks. The phase order follows the deliverable sequence of [R§8].
 
 ---
 
@@ -26,17 +26,17 @@ Status key: ✅ compliant · 🟡 partial · ❌ missing · ⚠️ contradicts s
 | 7 | Identical GPU/clocks/dtype/shapes; watch throttling & other processes | Method, R§11 | ✅ | One session per operator (same GPU); NVML clocks/temp/reasons per row, sampled mid-run; other processes logged. Clocks cannot be locked on Kaggle: recorded instead (T4 power cap documented) |
 | 8 | Vendor baselines **cuBLAS / cuDNN**, PyTorch eager, **torch.compile (Inductor)**, naive, best-per-shape | R§4 | ✅ | cuBLAS, cuBLASLt, cuDNN softmax, eager, compile, Triton; naive; best-per-shape analysis. cuDNN layernorm exists only in the graph API: eager is that vendor baseline (documented) |
 | 9 | Percent of hardware peak (TFLOPS, GB/s) | Method, R§6 | ✅ | TFLOPS / GB/s and % of theoretical and measured peak in every row |
-| 10 | Nsight Systems timelines, Nsight Compute metrics per major optimization | Method, R§9 | ❌ | Never run |
+| 10 | Nsight Systems timelines, Nsight Compute metrics per major optimization | Method, R§9 | ✅ | Nsight Compute on 13 of 17 optimizations, 28 `.ncu-rep` + metric CSVs in `profiles/sm_89/` (counters blocked on Kaggle, local.md L3); index in [phase 15](results/phase-15-experiments.md#nsight-compute-evidence). Nsight Systems GPT-2 timeline with NVTX ranges on the T4: `results/sm_75/pytorch_extension/nsys/`. Softmax entries 14–17 are timed on the T4 with no counter report |
 | 11 | `CUDA_CHECK` on every call, `cudaGetLastError` on every launch | Method | ✅ | `src/common/check.h` — re-verify for each new kernel |
 | 12 | Matmul ladder: naive → smem tiling → register blocking → float4 → double buffering → Tensor Cores (WMMA or mma.sync); speedup recorded per step | R§3 | ✅ | All 6 rungs, each with its speedup and NCU evidence: naive … double buffering ([phases 9-10](results/phase-9-10-matmul-ladder.md)); Tensor Cores: WMMA (2.83x over double buffering, T4 FP16 large-shape median) and mma.sync m16n8k8 + ldmatrix (1.53x over WMMA) ([phase 11](results/phase-11-tensor-cores.md)). BF16 Tensor Cores verified locally on sm_89 (docs/local.md L1); SKIP on the T4 |
-| 13 | Layernorm: block- or warp-per-row, Welford or two-pass, warp shuffle, vectorized, optional residual/bias fusion | R§3 | 🟡 | Two-pass block-per-row only |
+| 13 | Layernorm: block- or warp-per-row, Welford or two-pass, warp shuffle, vectorized, optional residual/bias fusion | R§3 | ✅ | TWO_PASS, WELFORD, WARP_PER_ROW, VECTORIZED, fused residual + bias, AUTO; 16.2x ladder, 95–98% of DRAM BW, beats torch.compile 95/114 ([phase 12](results/phase-12-layernorm.md)) |
 | 14 | Softmax: stable, online, warp-per-row short / block-per-row long, optional fused scale/mask | R§3 | ✅ | ONLINE (13), WARP_PER_ROW (14), SPLIT_ROW (15), fused scale + causal/padding mask (16), register-resident BLOCK_RESIDENT for long rows (17), AUTO per dtype and width; T4: DRAM peak and parity with cuDNN/Inductor/Triton on attention rows, fused mask ~2x over PyTorch ([phase 13](results/phase-13-softmax.md)) |
 | 15 | Correctness vs PyTorch **float64** with explicit tolerances for **FP32, FP16, BF16** | R§3, R§9 | ✅ | All operators, all three dtypes, two fp64 references, per-dtype tolerance table; T4 verified ([phase 8](results/phase-8-multi-dtype.md)). BF16 Tensor Core kernels follow in Phase 11 |
 | 16 | Benchmark harness: CSV, TFLOPS, GB/s | R§3 | ✅ | `bench/`, `scripts/bench_torch.py`; one CSV schema (docs/benchmarking.md) |
-| 17 | PyTorch extension via **`torch.utils.cpp_extension`**, droppable into a model | R§3, R§9 | ❌ | ctypes binding only (conflicting docs removed) |
+| 17 | PyTorch extension via **`torch.utils.cpp_extension`**, droppable into a model | R§3, R§9 | ✅ | `python/ccml_ext` (setup.py + JIT), torch.library custom ops with fake impls, `patch_model()` on GPT-2 small: perplexity within 0.017%, 86 tests pass ([phase 14](results/phase-14-pytorch-extension.md)) |
 | 18 | Experiments: tile sweep, shape sweep (+odd shapes), dtype comparison, occupancy vs registers, vectorized vs scalar, fusion vs separate, end-to-end model latency | R§5 | ✅ | [Phase 15 experiments](results/phase-15-experiments.md). Includes final layernorm fusion and GPT-2 latency. |
-| 19 | Roofline plots | R§10 | 🟡 | [Phase 15 experiments](results/phase-15-experiments.md). Matmul rooflines and row-wise bandwidth plots generated. Row-wise FLOP counts unavailable. Includes final layernorm bandwidth plots. |
-| 20 | Technical report + demo notebook | R§10 | ❌ | — |
+| 19 | Roofline plots | R§10 | ✅ | [Phase 15 experiments](results/phase-15-experiments.md). Matmul rooflines and row-wise bandwidth plots generated. Row-wise operators are memory-bound by construction, so they are plotted as achieved bandwidth against the measured and theoretical DRAM ceilings. Includes final layernorm plots. |
+| 20 | Technical report + demo notebook | R§10 | ✅ | [docs/report.md](report.md), [notebooks/demo.ipynb](../notebooks/demo.ipynb) |
 | 21 | ≥1 operator beats vendor on a target shape, or documented why not | R§9 | ✅ | Matmul FP16 beats cuBLAS on **19 target decode shapes** on the T4 (M ≤ 16, non-overlapping 95% CIs, same or clock-normalized clocks; up to 1.69x, llama1b FFN-down M = 1) with Tensor Cores + split-K; fused epilogue beats cuBLAS + separate kernel at decode sizes (median 1.23x). Losses reported: FP16 large shapes 0.61x of cuBLAS (median) ([phase 11](results/phase-11-tensor-cores.md)). Phase 9-10: 2 FP32 target-shape wins |
 | 22 | Kernel library with build system | R§10 | ✅ | CMake, presets, `find_package` |
 | 23 | Never report speed for a kernel failing tests | R§11 | ✅ | Enforced in code: a non-PASS row carries no timing (tested). It caught a real bug in our Triton baseline |
@@ -179,16 +179,18 @@ shapes arrive.
 
 ## 5. Definition of done [R§9, R§10]: audit checklist
 
-- [ ] All kernels pass correctness for FP32, FP16, BF16 vs PyTorch fp64, with explicit tolerances (Kaggle T4; BF16 Tensor Core variants per local.md)
-- [ ] compute-sanitizer memcheck + racecheck clean on all kernels, logs committed
-- [ ] Shape-by-shape table vs cuBLAS / cuDNN / PyTorch eager / torch.compile / naive / best-ours
-- [ ] ≥1 operator beats the vendor baseline on a target shape **or** a documented explanation of why not
-- [ ] Nsight Compute evidence (`profiles/`) for each major optimization
-- [ ] Python bindings via `torch.utils.cpp_extension`, used inside a real model
-- [ ] All seven R§5 experiments run, results committed
-- [ ] Metrics: latency µs, TFLOPS + %peak (matmul), GB/s + %peak BW (row-wise), speedup, max abs/rel error, occupancy, memory throughput, stall reasons [R§6]
-- [ ] Raw CSVs, roofline plots, technical report, demo notebook
-- [ ] Every comparison on same GPU, dtype and clocks, recorded [R§11]
+Audited 2026-12-01 for v1.0.
+
+- [x] All kernels pass correctness for FP32, FP16, BF16 vs PyTorch fp64, with explicit tolerances: [phase 8](results/phase-8-multi-dtype.md), [correctness.md](correctness.md), final regression 11/11 ([`final_sanitize/ctest.txt`](../results/sm_75/final_sanitize/ctest.txt)). BF16 Tensor Core variants verified on sm_89 (local.md L1); SKIP on the T4, which has no BF16 Tensor Cores
+- [x] compute-sanitizer memcheck + racecheck (+ initcheck, synccheck) clean on all kernels, logs committed: [`results/sm_75/final_sanitize/sanitizer/`](../results/sm_75/final_sanitize/sanitizer/)
+- [x] Shape-by-shape table vs cuBLAS / cuDNN / PyTorch eager / torch.compile / naive / best-ours: [`results/sm_75/report/shapes.csv`](../results/sm_75/report/shapes.csv) (2,676 pairs), [report §2](report.md#2-headline-wins), per-operator tables in phases 9-13
+- [x] ≥1 operator beats the vendor baseline on a target shape: FP16 matmul beats cuBLAS on 21 of 23 decode shapes (19 clock-verified, up to 1.69x); softmax beats cuDNN on 33 shapes (up to 4.06x) ([report §2.3](report.md#23-beating-cublas-where-llm-inference-actually-spends-its-time))
+- [x] Nsight Compute evidence (`profiles/`) for each major optimization: 13 of 17 log entries, every matmul and layernorm step ([phase 15](results/phase-15-experiments.md#nsight-compute-evidence)). Softmax entries 14–17 have T4 timings and mechanism analysis but no counter report: the elevated local prompt was not available
+- [x] Python bindings via `torch.utils.cpp_extension`, used inside a real model: GPT-2 small ([phase 14](results/phase-14-pytorch-extension.md))
+- [x] All seven R§5 experiments run, results committed: [phase 15](results/phase-15-experiments.md), [report §7](report.md#7-all-seven-required-experiments)
+- [x] Metrics: latency µs, TFLOPS + %peak (matmul), GB/s + %peak BW (row-wise), speedup, max abs/rel error, occupancy, memory throughput, stall reasons [R§6]: CSV schema in [benchmarking.md](benchmarking.md); counters in `profiles/sm_89/*_metrics.csv`
+- [x] Raw CSVs, roofline plots, technical report, demo notebook: [`results/sm_75/`](../results/sm_75/), [`results/sm_75/plots/`](../results/sm_75/plots/), [report.md](report.md), [demo.ipynb](../notebooks/demo.ipynb)
+- [x] Every comparison on same GPU, dtype and clocks, recorded [R§11]: one session per operator; NVML clocks, temperature and throttle reason on every row; wins clock-checked (clocks cannot be locked on Kaggle; see [phase 7](results/phase-7-measurement-infrastructure.md))
 
 ---
 

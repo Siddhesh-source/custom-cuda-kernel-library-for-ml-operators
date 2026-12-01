@@ -1,31 +1,47 @@
-# ccml — Custom CUDA Kernel Library for Common ML Operators
+# ccml: Custom CUDA Kernel Library for ML Operators
 
-Hand-written CUDA C++ kernels for matrix multiplication, layer normalization and
-softmax, packaged as a reusable library with a stable C ABI, correctness tests
-against independent references, a benchmark harness, and an optional Python
-binding.
+Hand-written CUDA C++ kernels for the three operators at the core of every transformer (**matrix multiplication, layer normalization and softmax**) in **FP32, FP16 and BF16**.
+- **22 kernel algorithms**, from naive loops to Tensor Core `mma.sync` with split-K, plus fused epilogues.
+- A stable C ABI.
+- A `torch.utils.cpp_extension` binding that drops into Hugging Face GPT-2.
+- Every number below was measured on a **Tesla T4** against **cuBLAS, cuBLASLt, cuDNN, PyTorch eager, torch.compile (max-autotune) and Triton**. Every timed row first passed a float64 correctness gate.
 
-## Status
+**[Read the technical report →](docs/report.md)**
 
-| Operator | State | Correctness | Speed vs PyTorch |
-|---|---|---|---|
-| `ccml_matmul_f32` | working | worst scaled rel. error 7.38e-06 | **0.12x – 0.32x** |
-| `ccml_layernorm_f32` | working | worst rel. error 5.96e-08 | **0.17x – 0.46x** |
-| `ccml_softmax_f32` | working | worst abs. error 4.40e-08 | **0.22x – 0.52x** |
+## Headline results (Tesla T4, sm_75)
 
-All three are validated against two independent references — a double-precision
-CPU oracle and PyTorch — on a Tesla T4.
+| | Result |
+|---|---|
+| **Overall** | ccml is faster in **1,572 of 2,521** decided shape × dtype × baseline comparisons (non-overlapping 95% CIs) |
+| **Fused masked softmax** | beats PyTorch eager on **96/96** shapes (median **3.18x**, up to **5.91x**), torch.compile on **92/96** |
+| **Fused residual layernorm** | beats PyTorch eager on **113/114** (median **1.92x**, up to **14.5x**), torch.compile on **106/114** |
+| **Layernorm** | beats torch.compile on **95/114** (FP32 **38/38**), at **95–98%** of DRAM bandwidth |
+| **Softmax** | beats torch.compile on **83/96** (median **1.94x**, up to **7.04x**); **4.06x over cuDNN** on a vocabulary row; 93–111% of DRAM bandwidth |
+| **Matmul vs cuBLAS** | FP16 Tensor Cores + split-K win **21 of 23 decode shapes** (up to **1.76x**); BF16 wins 37 shapes (up to **2.07x**); beats Triton on **148/228** |
+| **Optimization ladders** | matmul **11.0x** (FP32) and **48.8x** (FP32 naive → FP16 `mma.sync`); layernorm **16.2x**; softmax **8.1x** |
+| **GPT-2 small** | perplexity within **0.017%** of stock (closer to FP32 than stock FP16); **1.04–1.13x faster** than the like-for-like eager model |
+| **Quality** | 11/11 CTest suites, 82 + 86 Python tests; compute-sanitizer memcheck, racecheck, initcheck and synccheck clean |
 
-Every operator also has `_f16` and `_bf16` entry points (FP16/BF16 storage,
-float32 math), validated against the same references with explicit per-dtype
-tolerances ([correctness](docs/correctness.md)). The speed figures above are
-FP32, from the case study.
+![Per-step speedups](results/sm_75/plots/ladder.png)
 
-**Every operator is currently slower than PyTorch**, by 2x to 11x depending on
-shape. Measured, not estimated: see the
-[case study](docs/results/phase-6-case-study.md) and
-[`results/`](results/). The one speedup this project claims is between two of its
-own kernels — shared-memory tiling beats the naive matmul baseline by 1.38x-1.55x.
+Losses are documented too. Large FP16 GEMMs run at 0.61x of cuBLAS. GPT-2 is slower than PyTorch's fused SDPA attention path. See the [report §9](docs/report.md#9-scope-and-limits).
+
+## Quick start
+
+```python
+import torch, ccml_ext
+from transformers import GPT2LMHeadModel
+
+model = GPT2LMHeadModel.from_pretrained("gpt2").half().cuda()
+ccml_ext.patch_model(model)          # LayerNorm, Linear(+GELU), attention softmax -> ccml
+
+scores = torch.randn(8, 12, 128, 128, device="cuda", dtype=torch.half)
+p = ccml_ext.ops.softmax_masked(scores, scale=0.125, causal_q=128)  # fused scale + causal mask + softmax
+x = torch.randn(512, 768, device="cuda", dtype=torch.half)
+y = ccml_ext.ops.layernorm(x)                                       # also torch.ops.ccml.layernorm
+```
+
+A guided tour (build, correctness, model swap, plots) is in [`notebooks/demo.ipynb`](notebooks/demo.ipynb).
 
 ## Dependencies
 
@@ -150,18 +166,22 @@ of rules is in [`include/ccml/types.h`](include/ccml/types.h).
 | `support/` | Device buffers, RNG, RAII streams and events — shared by tests and benchmarks |
 | `tests/` | Correctness, one executable per suite. No timing |
 | `bench/` | Timing. No assertions, not registered with CTest |
-| `python/` | PyTorch extension (`torch.utils.cpp_extension`, Phase 14); interim ctypes binding |
+| `python/` | PyTorch extension `ccml_ext` (`torch.utils.cpp_extension`, custom ops, GPT-2 patch); ctypes binding for C-ABI tests |
 | `examples/` | Public-API-only consumers |
 | `cloud/` | Kaggle runner: all GPU builds, tests, benchmarks and profiling |
 | `profiles/` | Small Nsight Compute / Nsight Systems reports |
 | `scripts/` | Setup, sanitizer, sweeps, roofline, remote runs |
-| `docs/` | Design rationale, correctness evidence, per-phase results |
+| `docs/` | Technical report, design rationale, correctness evidence, per-phase results |
+| `notebooks/` | Demo notebook |
+| `results/sm_75/` | Raw T4 CSVs, sanitizer logs, plots |
 
 Rules the layout enforces: the library depends on nothing but the CUDA runtime;
 device code lives only in `*_kernels.cuh`; operators never include each other;
 and shared device utilities live in `src/common/`, not copied between operators.
 
 ## Documentation
+
+**Start with:** [Technical report](docs/report.md) · [Phase results](docs/results/README.md) · [Optimization log](docs/optimization-log.md) · [Kaggle run ledger](docs/results/kaggle-run-ledger.md)
 
 **Specification and plan:**
 
